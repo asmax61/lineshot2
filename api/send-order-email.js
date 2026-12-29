@@ -1,4 +1,11 @@
 const nodemailer = require("nodemailer");
+const { Pool } = require("pg");
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 2,
+  connectionTimeoutMillis: 8000
+});
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -15,18 +22,36 @@ module.exports = async (req, res) => {
   if (!gmailUser || !gmailPassword) {
     return res.status(503).json({ error: "Service Gmail non configuré" });
   }
+  if (!process.env.DATABASE_URL) {
+    return res.status(503).json({ error: "Base de données non configurée" });
+  }
 
   const body = req.body || {};
-  const email = String(body.email || "").trim();
+  const email = String(body.email || "").trim().slice(0, 254);
   const name = String(body.name || "").trim().slice(0, 100);
-  const orderId = String(body.orderId || "").trim().slice(0, 80);
+  const contact = String(body.contact || "").trim().slice(0, 120);
+  const orderId = String(body.orderId || "").trim();
   const payment = String(body.payment || "").trim();
   const total = Number(body.total_cents);
   const items = Array.isArray(body.items) ? body.items.slice(0, 30) : [];
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !name || !orderId ||
-      !["Cash", "Interac"].includes(payment) || !Number.isFinite(total) || total < 0) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !name || !contact ||
+      !/^\d+$/.test(orderId) || !["Cash", "Interac"].includes(payment) ||
+      !Number.isFinite(total) || total < 0) {
     return res.status(400).json({ error: "Informations de commande invalides" });
+  }
+
+  try {
+    const saved = await pool.query(
+      "UPDATE lineshot_orders SET customer_email = $1 WHERE id = $2 AND customer_name = $3 AND contact = $4 RETURNING id",
+      [email, Number(orderId), name, contact]
+    );
+    if (saved.rowCount !== 1) {
+      return res.status(409).json({ error: "Commande introuvable ou informations client différentes; e-mail non enregistré" });
+    }
+  } catch (error) {
+    console.error("Order email save error", error);
+    return res.status(502).json({ error: "Impossible d'enregistrer l'adresse e-mail de la commande" });
   }
 
   const amount = (total / 100).toLocaleString("fr-CA", { style: "currency", currency: "CAD" });
