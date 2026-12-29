@@ -11,6 +11,33 @@ for (const page of ["index", "admin", "information", "tracking"]) {
   let html = zlib.gunzipSync(packed).toString("utf8");
 
 
+  if (page !== "tracking") {
+    const siteStyles = `
+      <style id="lineshot-premium-refresh">
+        :root{color-scheme:dark;--ls-bg:#080808;--ls-panel:#111;--ls-panel-2:#171717;--ls-text:#f7f7f7;--ls-muted:#a3a3a3;--ls-border:#2b2b2b;--ls-white:#fff}
+        html{background:var(--ls-bg)}
+        body{background:var(--ls-bg);color:var(--ls-text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+        header,nav{color:var(--ls-text)}
+        h1,h2,h3,h4{color:var(--ls-white);letter-spacing:-.035em}
+        p,small{color:#c5c5c5}
+        a{color:inherit;text-underline-offset:3px}
+        input,select,textarea{background:#151515!important;color:#fff!important;border:1px solid #353535!important;border-radius:12px!important}
+        input::placeholder,textarea::placeholder{color:#858585}
+        input:focus,select:focus,textarea:focus{outline:none;border-color:#aaa!important;box-shadow:0 0 0 3px rgba(255,255,255,.08)!important}
+        button,.button,[type=submit]{border-radius:12px;transition:transform .16s ease,opacity .16s ease,background .16s ease}
+        button:hover,.button:hover,[type=submit]:hover{transform:translateY(-1px)}
+        button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:3px}
+        [class*=card],[class*=panel],[class*=modal],[class*=drawer]{border-color:var(--ls-border)}
+        hr{border-color:var(--ls-border)}
+        table{border-collapse:collapse}
+        th,td{border-bottom:1px solid var(--ls-border)}
+        ::selection{background:#fff;color:#000}
+        @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+      </style>`;
+    if (html.includes("</body>")) html = html.replace("</body>", siteStyles + "</body>");
+    else html += siteStyles;
+  }
+
   if (page === "tracking") {
     const trackingStyles = `
       <style id="lineshot-tracking-refresh">
