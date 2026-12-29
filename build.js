@@ -62,7 +62,7 @@ try {
     })
   });
   emailSent=mailResponse.ok;
-  toast(emailSent?'Instructions envoyées par e-mail':'Commande reçue, e-mail non envoyé');
+  toast(emailSent?'Confirmation envoyée par e-mail':'Commande reçue, e-mail non envoyé');
 } catch(mailError) {
   console.error('E-mail client non envoyé',mailError);
   toast('Commande reçue, mais e-mail non envoyé');
