@@ -48,8 +48,8 @@ for (const page of ["index", "admin", "information", "tracking"]) {
         @media(max-width:560px){body{padding:18px 12px 36px}main,.container,.page,.wrapper,#app,#root{padding:21px 17px;border-radius:20px}h1{font-size:29px}button,.button,[type=submit]{width:100%}table{display:block;overflow-x:auto}}
         @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
       </style>`;
-    if (!html.includes("</head>")) throw new Error("Balise head introuvable dans la page de suivi.");
-    html = html.replace("</head>", trackingStyles + "</head>");
+    if (html.includes("</body>")) html = html.replace("</body>", trackingStyles + "</body>");
+    else html += trackingStyles;
   }
 
   if (page === "index") {
