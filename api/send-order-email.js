@@ -76,6 +76,7 @@ module.exports = async (req, res) => {
     "<p>Tu peux suivre ta commande ici : <a href=\"https://lineshot-shop-v2.vercel.app/tracking.html?id=" + encodeURIComponent(orderId) + "\">Suivre ma commande</a>.</p>" +
     "<p style=\"color:#777;font-size:12px\">LINE$HOT · Canada</p></div></body></html>";
 
+  let claimedInterac = false;
   try {
     const transporter = nodemailer.createTransport({
       host: "smtp.gmail.com",
@@ -89,9 +90,63 @@ module.exports = async (req, res) => {
       subject: "Confirmation — commande LINE$HOT #" + orderId,
       html
     });
-    return res.status(200).json({ ok: true, messageId: info.messageId || null });
+
+    let interacSent = false;
+    if (payment === "Interac") {
+      const answer = String(process.env.INTERAC_SECURITY_ANSWER || "").trim();
+      if (!answer) {
+        return res.status(503).json({ error: "Confirmation envoyée, mais les instructions Interac ne sont pas configurées." });
+      }
+      const claim = await pool.query(
+        "UPDATE lineshot_orders SET interac_instructions_sent_at = now() WHERE id = $1 AND payment = 'Interac' AND customer_email = $2 AND interac_instructions_sent_at IS NULL RETURNING id",
+        [Number(orderId), email]
+      );
+      if (!claim.rowCount) {
+        const existing = await pool.query(
+          "SELECT interac_instructions_sent_at FROM lineshot_orders WHERE id = $1 AND customer_email = $2",
+          [Number(orderId), email]
+        );
+        if (!existing.rows[0]?.interac_instructions_sent_at) {
+          return res.status(409).json({ error: "Confirmation envoyée, mais la commande n'a pas pu être réservée pour l'envoi des instructions." });
+        }
+      } else {
+        claimedInterac = true;
+        const interacHtml = "<!doctype html><html lang=\"fr\"><body style=\"margin:0;background:#f5f5f5;padding:24px;font-family:Arial,sans-serif;color:#171717\">" +
+          "<div style=\"max-width:600px;margin:auto;background:#fff;padding:28px;border-radius:14px\">" +
+          "<h1>LINE$HOT</h1><h2>Instructions de virement Interac · #" + escapeHtml(orderId) + "</h2>" +
+          "<p>Salut " + escapeHtml(name) + ", voici les instructions pour payer ta commande.</p>" +
+          "<p><b>Montant exact :</b> " + amount + "</p>" +
+          (itemRows ? "<p><b>Articles :</b></p><ul>" + itemRows + "</ul>" : "") +
+          "<p><b>Adresse Interac :</b> Zakoshopbuissnes@gmail.com</p>" +
+          "<p><b>Question de sécurité :</b> Zako</p><p><b>Réponse :</b> " + escapeHtml(answer) + "</p>" +
+          "<p>Ajoute la référence <b>#" + escapeHtml(orderId) + "</b> au message du virement.</p>" +
+          "<p>Suivi : <a href=\"https://lineshot-shop-v2.vercel.app/tracking.html?id=" + encodeURIComponent(orderId) + "\">voir ma commande</a>.</p>" +
+          "</div></body></html>";
+        const interacText = "LINE$HOT — Instructions Interac pour la commande #" + orderId + "\n" +
+          "Montant exact : " + amount + "\nAdresse : Zakoshopbuissnes@gmail.com\nQuestion : Zako\nRéponse : " + answer +
+          "\nRéférence à ajouter : #" + orderId;
+        try {
+          await transporter.sendMail({
+            from: { name: "LINE$HOT", address: gmailUser },
+            to: email,
+            subject: "Instructions de virement Interac — LINE$HOT #" + orderId,
+            text: interacText,
+            html: interacHtml
+          });
+          interacSent = true;
+        } catch (mailError) {
+          await pool.query("UPDATE lineshot_orders SET interac_instructions_sent_at = NULL WHERE id = $1", [Number(orderId)]);
+          claimedInterac = false;
+          throw mailError;
+        }
+      }
+    }
+    return res.status(200).json({ ok: true, confirmationSent: true, interacSent, messageId: info.messageId || null });
   } catch (error) {
+    if (claimedInterac) {
+      try { await pool.query("UPDATE lineshot_orders SET interac_instructions_sent_at = NULL WHERE id = $1", [Number(orderId)]); } catch (_) {}
+    }
     console.error("Gmail SMTP error", error);
-    return res.status(502).json({ error: "L'e-mail n'a pas pu être envoyé" });
+    return res.status(502).json({ error: "La commande est enregistrée, mais un e-mail n'a pas pu être envoyé." });
   }
 };
