@@ -10,6 +10,32 @@ for (const page of ["index", "admin", "information", "tracking"]) {
   const packed = fs.readFileSync(path.join(root, page + ".html.gz"));
   let html = zlib.gunzipSync(packed).toString("utf8");
 
+  if (page === "admin") {
+    const oldStatusHandler = "async function setStatus(id){await api('status',{id,status:document.getElementById('status-'+id).value});await refresh()}";
+    const newStatusHandler = `async function setStatus(id){
+  const status=document.getElementById('status-'+id).value;
+  await api('status',{id,status});
+  if(status==='Prête'){
+    try{
+      const response=await fetch('/api/send-interac-instructions',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({id,password:pass})
+      });
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||'Envoi impossible');
+      if(result.sent)alert('Instructions Interac envoyées au client par e-mail.');
+      else if(result.alreadySent)alert('Les instructions Interac ont déjà été envoyées pour cette commande.');
+    }catch(error){
+      alert('Statut mis à jour, mais e-mail Interac non envoyé : '+error.message);
+    }
+  }
+  await refresh();
+}`;
+    if (!html.includes(oldStatusHandler)) throw new Error("Fonction setStatus introuvable dans admin.");
+    html = html.replace(oldStatusHandler, newStatusHandler);
+  }
+
   if (page === "index") {
     const oldField = '<label>Instagram ou numéro<input class="field" name="contact" required maxlength="120" placeholder="@instagram ou 514..."></label>';
     const newField = oldField + '<label>Adresse e-mail<input class="field" type="email" name="email" required maxlength="254" placeholder="ton@email.com" autocomplete="email"></label>';
