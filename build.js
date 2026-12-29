@@ -62,7 +62,7 @@ try {
     })
   });
   emailSent=mailResponse.ok;
-  toast(emailSent?'Confirmation envoyée par e-mail':'Commande reçue, e-mail non envoyé');
+  toast(emailSent?'Commande confirmée ! Vérifie ta boîte courriel et tes courriers indésirables (spams).':'Commande reçue, mais e-mail non envoyé. Consulte le suivi de ta commande.');
 } catch(mailError) {
   console.error('E-mail client non envoyé',mailError);
   toast('Commande reçue, mais e-mail non envoyé');
