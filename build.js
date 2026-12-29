@@ -8,7 +8,44 @@ fs.mkdirSync(out, { recursive: true });
 
 for (const page of ["index", "admin", "information", "tracking"]) {
   const packed = fs.readFileSync(path.join(root, page + ".html.gz"));
-  fs.writeFileSync(path.join(out, page + ".html"), zlib.gunzipSync(packed));
+  let html = zlib.gunzipSync(packed).toString("utf8");
+
+  if (page === "index") {
+    const oldField = '<label>Instagram ou numéro<input class="field" name="contact" required maxlength="120" placeholder="@instagram ou 514..."></label>';
+    const newField = oldField + '<label>Adresse e-mail<input class="field" type="email" name="email" required maxlength="254" placeholder="ton@email.com" autocomplete="email"></label>';
+    if (!html.includes(oldField)) throw new Error("Champ de contact introuvable; formulaire non modifié.");
+    html = html.replace(oldField, newField);
+
+    const orderReset = "cart={};promoApplied=false;promoDiscount=0;";
+    const mailSend = `let emailSent=false;
+try {
+  const mailResponse=await fetch('/api/send-order-email',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({
+      email:f.get('email'),
+      name:f.get('name'),
+      contact:f.get('contact'),
+      payment:f.get('payment'),
+      orderId:result.orderId,
+      total_cents:finalTotal,
+      items:Object.entries(cart).map(([id,quantity])=>{
+        const product=products.find(x=>x.id===id);
+        return {name:product?.name||id,quantity};
+      })
+    })
+  });
+  emailSent=mailResponse.ok;
+  toast(emailSent?'Instructions envoyées par e-mail':'Commande reçue, e-mail non envoyé');
+} catch(mailError) {
+  console.error('E-mail client non envoyé',mailError);
+  toast('Commande reçue, mais e-mail non envoyé');
+}`;
+    if (!html.includes(orderReset)) throw new Error("Point d'insertion de l'e-mail introuvable.");
+    html = html.replace(orderReset, mailSend + orderReset);
+  }
+
+  fs.writeFileSync(path.join(out, page + ".html"), html);
 }
 
 async function download(url, filename) {
@@ -19,7 +56,7 @@ async function download(url, filename) {
 
 async function main() {
   await download(
-    "https://pikaso.cdnpk.net/private/production/6485968508/4062928897.png?token=exp=1798588800~hmac=83d9a904df8a8086eb4821b37e486129c448db9d1e6fd0ff283a716569e4f6e8",
+    "https://lineshot-shop-v2.vercel.app/logo-lineshot.png",
     "logo-lineshot.png"
   );
   await download(
