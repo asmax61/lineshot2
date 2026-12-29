@@ -62,7 +62,7 @@ module.exports = async (req, res) => {
   }).join("");
 
   const paymentMessage = payment === "Interac"
-    ? "<p>Ta commande est enregistrée. Attends le prochain e-mail de LINE$HOT avant d'envoyer un virement. Les instructions de paiement seront envoyées séparément lorsque ta commande sera prête.</p>"
+    ? "<p>Ta commande est enregistrée. Les instructions de paiement Interac sont envoyées immédiatement dans un e-mail séparé. Vérifie ta boîte courriel ainsi que tes courriers indésirables (spams).</p>"
     : "<p>Le paiement cash sera organisé avec toi par l'équipe LINE$HOT.</p>";
 
   const html = "<!doctype html><html lang=\"fr\"><body style=\"margin:0;background:#f5f5f5;padding:24px;font-family:Arial,sans-serif;color:#171717\">" +
