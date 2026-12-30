@@ -94,6 +94,44 @@ module.exports = async (req, res) => {
     await awards();
     const body = req.body || {};
     const action = body.action;
+    if (action === 'admin_list' || action === 'admin_adjust') {
+      const configured = String(process.env.ADMIN_PASSWORD || '');
+      const supplied = String(body.adminPassword || '');
+      const a = Buffer.from(configured);
+      const b = Buffer.from(supplied);
+      if (!configured || a.length !== b.length || !crypto.timingSafeEqual(a, b))
+        return res.status(403).json({ error: 'Code administrateur invalide.' });
+      if (action === 'admin_list') {
+        const members = await pool.query(
+          'SELECT id,email,points,created_at FROM ls_customers ORDER BY created_at DESC LIMIT 500'
+        );
+        return res.json({ members: members.rows });
+      }
+      const email = String(body.email || '').trim().toLowerCase();
+      const delta = Number(body.delta);
+      const reason = String(body.reason || '').trim().slice(0, 160);
+      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) ||
+          !Number.isSafeInteger(delta) || delta === 0 || Math.abs(delta) > 10000 || !reason)
+        return res.status(400).json({ error: 'Membre, nombre de points ou motif invalide.' });
+      const db = await pool.connect();
+      try {
+        await db.query('BEGIN');
+        const updated = await db.query(
+          'UPDATE ls_customers SET points=GREATEST(0,points+$1) WHERE email=$2 RETURNING id,email,points,created_at',
+          [delta, email]
+        );
+        if (!updated.rowCount) throw new Error('Membre introuvable.');
+        await db.query(
+          'INSERT INTO ls_reward_events(customer_id,delta,reason) VALUES($1,$2,$3)',
+          [updated.rows[0].id, delta, reason]
+        );
+        await db.query('COMMIT');
+        return res.json({ member: updated.rows[0] });
+      } catch (error) {
+        await db.query('ROLLBACK');
+        return res.status(400).json({ error: error.message });
+      } finally { db.release(); }
+    }
     const token = (req.headers.cookie || '').split(';').map(x => x.trim())
       .find(x => x.startsWith('ls_session='))?.slice(11) || '';
     const session = token ? (await pool.query(
