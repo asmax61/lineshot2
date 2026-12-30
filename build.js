@@ -268,7 +268,40 @@ try {
       const original=refresh;refresh=async function(){await original();apply();};
     })();
     </script>`;
-    html = html.replace("</body>", extra + "</body>");
+
+    const statusEmails = `
+    <script id="lineshot-status-email-automation">
+    (function(){
+      const getOrderId=card=>{
+        if(!card)return null;
+        const direct=card.dataset.orderId||card.dataset.id||card.getAttribute('data-order-id')||card.id;
+        const directMatch=String(direct||'').match(/(?:order|commande)?[-_ ]?(\\d{1,18})/i);
+        if(directMatch)return directMatch[1];
+        const text=card.innerText||card.textContent||'';
+        const match=text.match(/(?:commande|order)\\s*#?\\s*(\\d{1,18})|#\\s*(\\d{1,18})/i);
+        return match&&(match[1]||match[2])||null;
+      };
+      document.addEventListener('change',event=>{
+        const select=event.target;
+        if(!(select instanceof HTMLSelectElement))return;
+        const card=select.closest('#orders .order');
+        if(!card)return;
+        const orderId=getOrderId(card),status=select.value;
+        if(!orderId||!status)return;
+        let attempts=0;
+        const notify=async()=>{
+          attempts++;
+          try{
+            const response=await fetch('/api/send-status-email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orderId,status})});
+            if(response.status===409&&attempts<4){setTimeout(notify,900);return;}
+            if(!response.ok){const data=await response.json().catch(()=>({}));console.warn('LINE$HOT statut: e-mail non envoyé',data.error||response.status);}
+          }catch(error){console.warn('LINE$HOT statut: e-mail non envoyé',error);}
+        };
+        setTimeout(notify,1100);
+      },true);
+    })();
+    </script>`;
+    html = html.replace("</body>", extra + statusEmails + "</body>");
   }
   fs.writeFileSync(path.join(out, page + ".html"), html);
 }
