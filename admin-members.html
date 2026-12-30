@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LINE$HOT — Gestion des membres</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#080808;color:#f5f5f5;font:15px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:28px 16px}
+main{max-width:900px;margin:auto}h1{font-size:clamp(26px,5vw,38px);letter-spacing:-1px;margin:0 0 8px}p,.muted{color:#aaa}.panel{background:#111;border:1px solid #303030;border-radius:18px;padding:20px;margin:18px 0}
+input,button{font:inherit;border-radius:11px;padding:12px;border:1px solid #444;background:#191919;color:#fff}input{width:100%;min-width:0}button{background:#fff;color:#111;border:0;font-weight:750;cursor:pointer}button:disabled{opacity:.5;cursor:wait}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.actions input{max-width:120px}.member{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:14px 0;border-bottom:1px solid #292929}.member:last-child{border:0}.member small{display:block;color:#999;margin-top:4px}.points{font-weight:800;white-space:nowrap}.status{min-height:22px;color:#ddd}.danger{background:#333;color:white}@media(max-width:560px){body{padding:20px 12px}.member{grid-template-columns:1fr}.actions input{max-width:none}.actions button{flex:1}}
+</style>
+</head>
+<body><main>
+<a href="/admin.html" style="color:#bbb">← Retour à l’administration</a>
+<h1>Gestion des membres</h1><p>Consulte les comptes du Club LINE$HOT et ajuste leurs points.</p>
+<section class="panel" id="login">
+<h2>Accès administrateur</h2><div class="row"><input id="adminPassword" type="password" autocomplete="current-password" placeholder="Code administrateur"><button id="connect">Accéder</button></div>
+</section>
+<section class="panel" id="manager" hidden>
+<div class="row"><input id="search" type="search" placeholder="Rechercher par e-mail"><button id="reload" class="danger">Actualiser</button></div>
+<p class="muted" id="count"></p><div id="members"></div>
+</section>
+<p class="status" id="status" role="status"></p>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);let adminPassword='';
+async function request(action,data={}){
+ const response=await fetch('/api/rewards',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,adminPassword,...data})});
+ const result=await response.json().catch(()=>({error:'Réponse invalide du serveur.'}));
+ if(!response.ok)throw new Error(result.error||'Erreur serveur');return result;
+}
+function say(message){$('status').textContent=message}
+function render(members){
+ const q=$('search').value.trim().toLowerCase();const filtered=members.filter(m=>m.email.toLowerCase().includes(q));
+ $('count').textContent=filtered.length+' membre(s) affiché(s) · '+members.length+' au total';
+ const root=$('members');root.replaceChildren();
+ if(!filtered.length){root.textContent='Aucun membre trouvé.';return}
+ filtered.forEach(member=>{
+  const card=document.createElement('article');card.className='member';
+  const info=document.createElement('div');const email=document.createElement('strong');email.textContent=member.email;
+  const meta=document.createElement('small');meta.textContent='Inscrit le '+new Date(member.created_at).toLocaleDateString('fr-CA');
+  const pts=document.createElement('div');pts.className='points';pts.textContent=member.points+' points';
+  info.append(email,meta);info.appendChild(pts);
+  const actions=document.createElement('div');actions.className='actions';
+  const amount=document.createElement('input');amount.type='number';amount.min='1';amount.max='10000';amount.step='1';amount.placeholder='Points';
+  const add=document.createElement('button');add.textContent='+ Ajouter';
+  const remove=document.createElement('button');remove.textContent='− Retirer';remove.className='danger';
+  async function adjust(sign){
+   const n=Number(amount.value);if(!Number.isSafeInteger(n)||n<1||n>10000){say('Entre un nombre de points entre 1 et 10 000.');return}
+   const reason=prompt('Motif de la modification des points :');if(!reason||!reason.trim())return;
+   add.disabled=remove.disabled=true;
+   try{await request('admin_adjust',{email:member.email,delta:sign*n,reason:reason.trim()});say('Points mis à jour pour '+member.email+'.');await load()}
+   catch(e){say(e.message)}finally{add.disabled=remove.disabled=false}
+  }
+  add.addEventListener('click',()=>adjust(1));remove.addEventListener('click',()=>adjust(-1));
+  actions.append(amount,add,remove);card.append(info,actions);root.appendChild(card);
+ });
+}
+let members=[];
+async function load(){say('Chargement des membres…');const data=await request('admin_list');members=data.members||[];render(members);say('Liste actualisée.')}
+$('connect').addEventListener('click',async()=>{adminPassword=$('adminPassword').value;if(!adminPassword){say('Entre le code administrateur.');return}
+ $('connect').disabled=true;try{await load();$('login').hidden=true;$('manager').hidden=false}catch(e){adminPassword='';say(e.message)}finally{$('connect').disabled=false}});
+$('reload').addEventListener('click',()=>load().catch(e=>say(e.message)));
+$('search').addEventListener('input',()=>render(members));
+$('adminPassword').addEventListener('keydown',e=>{if(e.key==='Enter')$('connect').click()});
+})();
+</script>
+</body></html>
