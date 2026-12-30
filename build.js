@@ -118,6 +118,31 @@ try {
     html = html.replace(orderReset, mailSend + orderReset);
   }
 
+  if (page === "index") {
+    const old = "products.filter(p=>p.active).filter(p=>{";
+    if (!html.includes(old)) throw new Error("Filtre catalogue introuvable");
+    html = html.replace(old, "products.filter(p=>p.active && !['Lunettes','Montres'].includes(categoryFor(p))).filter(p=>{");
+  }
+  if (page === "admin") {
+    const extra = `
+    <style>
+    #ls-admin-tools{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+    #ls-admin-tools input,#ls-admin-tools select{flex:1;min-width:150px;padding:10px}
+    .ls-admin-note{color:#aaa;font-size:13px;margin:8px 0}
+    </style>
+    <script>
+    (function(){
+      const section=document.getElementById('ordersSection');
+      const tools=document.createElement('div');tools.id='ls-admin-tools';
+      tools.innerHTML='<input id="ls-order-search" placeholder="Rechercher une commande ou un client"><select id="ls-order-filter"><option value="">Tous les statuts</option><option>À confirmer</option><option>Commande reçue</option><option>En attente de confirmation</option><option>Confirmée</option><option>En préparation</option><option>Prête</option><option>Terminée</option><option>Annulée</option></select>';
+      section.querySelector('h2').after(tools);
+      const apply=()=>{const q=document.getElementById('ls-order-search').value.toLowerCase();const status=document.getElementById('ls-order-filter').value;document.querySelectorAll('#orders .order').forEach(el=>{const select=el.querySelector('select');el.style.display=(!q||el.textContent.toLowerCase().includes(q))&&(!status||select?.value===status)?'':'none';});};
+      tools.addEventListener('input',apply);tools.addEventListener('change',apply);
+      const original=refresh;refresh=async function(){await original();apply();};
+    })();
+    </script>`;
+    html = html.replace("</body>", extra + "</body>");
+  }
   fs.writeFileSync(path.join(out, page + ".html"), html);
 }
 
