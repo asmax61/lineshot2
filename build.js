@@ -80,6 +80,48 @@ for (const page of ["index", "admin", "information", "tracking"]) {
   }
 
   if (page === "index") {
+    const account = `
+    <style>
+    #ls-account-btn{position:fixed;bottom:20px;left:16px;z-index:9998;background:#fff;color:#111;border:1px solid #aaa;padding:12px 18px;border-radius:30px;font-weight:700;cursor:pointer}
+    #ls-account-dialog{background:#111;color:#fff;border:1px solid #555;border-radius:22px;width:min(92vw,420px);padding:24px;box-sizing:border-box}
+    #ls-account-dialog::backdrop{background:#000b}
+    #ls-account-dialog input,#ls-account-dialog button{display:block;width:100%;box-sizing:border-box;margin:10px 0;padding:12px;border-radius:10px}
+    #ls-account-dialog button{cursor:pointer;background:#fff;color:#111;border:0;font-weight:700}
+    #ls-account-dialog .ls-close{background:#333;color:white}
+    </style>
+    <button id="ls-account-btn" type="button">Mon compte · Points</button>
+    <dialog id="ls-account-dialog">
+    <h2>Club LINE$HOT</h2>
+    <div id="ls-account-content"></div>
+    <p id="ls-account-msg" role="status"></p>
+    <button class="ls-close" id="ls-account-close" type="button">Fermer</button>
+    </dialog>
+    <script>
+    (function(){
+      const d=document.getElementById('ls-account-dialog'), c=document.getElementById('ls-account-content'), msg=document.getElementById('ls-account-msg');
+      async function api(action,data={}){
+        const r=await fetch('/api/rewards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data})});
+        const j=await r.json();if(!r.ok)throw Error(j.error||'Erreur');return j;
+      }
+      function show(customer){
+        msg.textContent='';
+        if(customer){
+          c.innerHTML='<p id="ls-email"></p><h3 id="ls-points"></h3><p>500 points = 5 $ · 1 000 = 10 $ · 2 000 = 20 $</p><p>Les récompenses sont à valider avec l’équipe.</p><button id="ls-logout">Déconnexion</button>';
+          c.querySelector('#ls-email').textContent=customer.email;
+          c.querySelector('#ls-points').textContent=customer.points+' points';
+          c.querySelector('#ls-logout').onclick=async()=>{try{await api('logout');show(null)}catch(e){msg.textContent=e.message}};
+        }else{
+          c.innerHTML='<p>Crée ton compte et reçois 50 points de bienvenue.</p><form id="ls-auth"><input type="email" name="email" placeholder="Courriel" required autocomplete="email"><input type="password" name="password" placeholder="Mot de passe (8 caractères min.)" minlength="8" maxlength="128" required autocomplete="current-password"><button type="submit" value="login">Connexion</button><button type="submit" value="register">Créer un compte</button></form>';
+          c.querySelector('form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const b=e.submitter;const buttons=c.querySelectorAll('button');buttons.forEach(x=>x.disabled=true);try{const j=await api(b?.value||'login',{email:f.get('email'),password:f.get('password')});show(j.customer)}catch(err){msg.textContent=err.message;buttons.forEach(x=>x.disabled=false)}};
+        }
+      }
+      document.getElementById('ls-account-btn').onclick=async()=>{d.showModal();c.textContent='Chargement…';msg.textContent='';try{show((await api('me')).customer)}catch(e){c.textContent='';msg.textContent=e.message}};
+      document.getElementById('ls-account-close').onclick=()=>d.close();
+    })();
+    </script>`;
+    html=html.replace("</body>",account+"</body>");
+  }
+  if (page === "index") {
     // LS5 uses the existing $5 promotion and its server-side rules.
     const promoPayload = "body:JSON.stringify({action,...data})";
     if (!html.includes(promoPayload)) throw new Error("Validation promo introuvable.");
