@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS ls_reward_events(id bigserial PRIMARY KEY,customer_id
 // Award only once when an order is confirmed, including if its email is saved later.
 async function installAwards(){
 await pool.query(`CREATE TABLE IF NOT EXISTS ls_reward_awards(order_id bigint PRIMARY KEY,customer_id bigint REFERENCES ls_customers(id),points integer NOT NULL);
-CREATE OR REPLACE FUNCTION ls_award_confirmed() RETURNS trigger LANGUAGE plpgsql AS $
+CREATE OR REPLACE FUNCTION ls_award_confirmed() RETURNS trigger LANGUAGE plpgsql AS $func$
 DECLARE cid bigint; pts integer;
 BEGIN
 IF lower(trim(coalesce(NEW.status,''))) NOT IN ('confirmée','confirmé','terminée','terminé','payée','payé','paid','completed','confirmed') OR NEW.customer_email IS NULL THEN RETURN NEW; END IF;
@@ -25,7 +25,7 @@ UPDATE ls_customers SET points=points+pts WHERE id=cid;
 INSERT INTO ls_reward_events(customer_id,delta,reason) VALUES(cid,pts,'Commande confirmée # '||NEW.id);
 END IF;
 RETURN NEW;
-END $;
+END $func$;
 DROP TRIGGER IF EXISTS ls_award_confirmed_trigger ON lineshot_orders;
 CREATE TRIGGER ls_award_confirmed_trigger AFTER INSERT OR UPDATE OF status,customer_email ON lineshot_orders FOR EACH ROW EXECUTE FUNCTION ls_award_confirmed();`);
 }
