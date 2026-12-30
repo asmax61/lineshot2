@@ -117,10 +117,10 @@ module.exports = async (req, res) => {
       try {
         await db.query('BEGIN');
         const updated = await db.query(
-          'UPDATE ls_customers SET points=GREATEST(0,points+$1) WHERE email=$2 RETURNING id,email,points,created_at',
+          'UPDATE ls_customers SET points=points+$1 WHERE email=$2 AND points+$1>=0 RETURNING id,email,points,created_at',
           [delta, email]
         );
-        if (!updated.rowCount) throw new Error('Membre introuvable.');
+        if (!updated.rowCount) {\n          const exists = await db.query('SELECT points FROM ls_customers WHERE email=$1',[email]);\n          throw new Error(exists.rowCount ? 'Ce membre n’a pas assez de points.' : 'Membre introuvable.');\n        }
         await db.query(
           'INSERT INTO ls_reward_events(customer_id,delta,reason) VALUES($1,$2,$3)',
           [updated.rows[0].id, delta, reason]
