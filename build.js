@@ -131,6 +131,34 @@ for (const page of ["index", "admin", "information", "tracking"]) {
     if (!html.includes(oldField)) throw new Error("Champ de contact introuvable; formulaire non modifié.");
     html = html.replace(oldField, newField);
 
+    // Loyalty redemption is processed server-side after order creation.
+    const rewardUI = `
+    <label id="ls-reward-label">Récompense fidélité<select id="ls-reward-select"><option value="0">Aucune</option><option value="500">500 points — 5 $</option><option value="1000">1 000 points — 10 $</option><option value="2000">2 000 points — 20 $</option></select></label>
+    <p class="small" id="ls-reward-info">Connecte-toi à ton compte pour utiliser tes points.</p>
+    <script>
+    (async function(){
+      try{
+        const r=await fetch('/api/rewards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'me'})});
+        const j=await r.json(), c=j.customer;
+        const sel=document.getElementById('ls-reward-select'), info=document.getElementById('ls-reward-info');
+        if(!c){sel.disabled=true;return}
+        info.textContent=c.points+' points disponibles. Utilise le même courriel pour la commande.';
+        const email=document.querySelector('#orderForm input[name=email]');
+        if(email){email.value=c.email;email.readOnly=true}
+        Array.from(sel.options).forEach(o=>{if(Number(o.value)>c.points)o.disabled=true});
+      }catch(e){document.getElementById('ls-reward-select').disabled=true}
+    })();
+    </script>`;
+    html=html.replace('<form id="orderForm">','<form id="orderForm">'+rewardUI);
+    const rewardMarker="cart={};promoApplied=false;promoDiscount=0;";
+    const rewardApply=`const rewardPoints=Number(document.getElementById('ls-reward-select')?.value||0);
+if(rewardPoints){
+  try{
+    const rr=await fetch('/api/rewards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'redeem',orderId:result.orderId,points:rewardPoints,name:f.get('name'),contact:f.get('contact')})});
+    const rj=await rr.json();if(!rr.ok)throw Error(rj.error||'Récompense refusée');
+    finalTotal=rj.total_cents;
+  }catch(err){console.error('Récompense',err);alert('Commande créée, mais récompense non appliquée : '+err.message+' Contacte LINE$HOT avant de payer.');}
+}`;
     const orderReset = "cart={};promoApplied=false;promoDiscount=0;";
     const mailSend = `let emailSent=false;
 try {
@@ -157,7 +185,7 @@ try {
   toast('Commande reçue, mais e-mail non envoyé');
 }`;
     if (!html.includes(orderReset)) throw new Error("Point d'insertion de l'e-mail introuvable.");
-    html = html.replace(orderReset, mailSend + orderReset);
+    html = html.replace(orderReset, rewardApply + mailSend + orderReset);
   }
 
   if (page === "index") {
