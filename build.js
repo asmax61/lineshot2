@@ -205,7 +205,7 @@ for (const page of ["index", "admin", "information", "tracking"]) {
           wrap.id='ls-inline-track-wrap';
           wrap.appendChild(btn);
         }
-        if(faqSection.parentNode)faqSection.parentNode.insertBefore(wrap,faqSection);
+        if(faqSection.parentNode && wrap.nextElementSibling!==faqSection)faqSection.parentNode.insertBefore(wrap,faqSection);
       }
       moveTrackingButton();
       new MutationObserver(moveTrackingButton).observe(document.documentElement,{childList:true,subtree:true});
