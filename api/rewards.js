@@ -110,7 +110,7 @@ module.exports = async (req, res) => {
       const email = String(body.email || '').trim().toLowerCase();
       const delta = Number(body.delta);
       const reason = String(body.reason || '').trim().slice(0, 160);
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) ||
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
           !Number.isSafeInteger(delta) || delta === 0 || Math.abs(delta) > 10000 || !reason)
         return res.status(400).json({ error: 'Membre, nombre de points ou motif invalide.' });
       const db = await pool.connect();
