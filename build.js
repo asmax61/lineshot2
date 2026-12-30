@@ -112,7 +112,7 @@ for (const page of ["index", "admin", "information", "tracking"]) {
           c.querySelector('#ls-logout').onclick=async()=>{try{await api('logout');show(null)}catch(e){msg.textContent=e.message}};
         }else{
           c.innerHTML='<p>Crée ton compte et reçois 50 points de bienvenue.</p><form id="ls-auth"><input type="email" name="email" placeholder="Courriel" required autocomplete="email"><input type="password" name="password" placeholder="Mot de passe (8 caractères min.)" minlength="8" maxlength="128" required autocomplete="current-password"><button type="submit" value="login">Connexion</button><button type="submit" value="register">Créer un compte</button></form>';
-          c.querySelector('form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const b=e.submitter;const buttons=c.querySelectorAll('button');buttons.forEach(x=>x.disabled=true);try{const j=await api(b?.value||'login',{email:f.get('email'),password:f.get('password')});show(j.customer)}catch(err){msg.textContent=err.message;buttons.forEach(x=>x.disabled=false)}};
+          c.querySelector('form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const b=e.submitter;const buttons=c.querySelectorAll('button');buttons.forEach(x=>x.disabled=true);try{const j=await api(b?.value||'login',{email:f.get('email'),password:f.get('password')});show(j.customer);location.reload()}catch(err){msg.textContent=err.message;buttons.forEach(x=>x.disabled=false)}};
         }
       }
       document.getElementById('ls-account-btn').onclick=async()=>{d.showModal();c.textContent='Chargement…';msg.textContent='';try{show((await api('me')).customer)}catch(e){c.textContent='';msg.textContent=e.message}};
@@ -136,7 +136,7 @@ for (const page of ["index", "admin", "information", "tracking"]) {
     <label id="ls-reward-label">Récompense fidélité<select id="ls-reward-select"><option value="0">Aucune</option><option value="500">500 points — 5 $</option><option value="1000">1 000 points — 10 $</option><option value="2000">2 000 points — 20 $</option></select></label>
     <p class="small" id="ls-reward-info">Connecte-toi à ton compte pour utiliser tes points.</p>
     <script>
-    (async function(){
+    document.addEventListener('DOMContentLoaded',async function(){
       try{
         const r=await fetch('/api/rewards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'me'})});
         const j=await r.json(), c=j.customer;
@@ -147,7 +147,7 @@ for (const page of ["index", "admin", "information", "tracking"]) {
         if(email){email.value=c.email;email.readOnly=true}
         Array.from(sel.options).forEach(o=>{if(Number(o.value)>c.points)o.disabled=true});
       }catch(e){document.getElementById('ls-reward-select').disabled=true}
-    })();
+    });
     </script>`;
     html=html.replace('<form id="orderForm">','<form id="orderForm">'+rewardUI);
     const rewardMarker="cart={};promoApplied=false;promoDiscount=0;";
