@@ -24,7 +24,7 @@ async function sendWelcome(email, points) {
 
 let initPromise;
 function init() {
-  return initPromise ||= pool.query(\`CREATE TABLE IF NOT EXISTS ls_customers (
+  return initPromise ||= pool.query(`CREATE TABLE IF NOT EXISTS ls_customers (
     id bigserial PRIMARY KEY, email text UNIQUE NOT NULL, pass text NOT NULL,
     salt text NOT NULL, points integer NOT NULL DEFAULT 50, created_at timestamptz DEFAULT now()
   );
@@ -37,7 +37,7 @@ function init() {
   CREATE TABLE IF NOT EXISTS ls_reward_events (
     id bigserial PRIMARY KEY, customer_id bigint REFERENCES ls_customers(id),
     delta integer NOT NULL, reason text NOT NULL, created_at timestamptz DEFAULT now()
-  );\`).catch(error => { initPromise = null; throw error; });
+  );`).catch(error => { initPromise = null; throw error; });
 }
 
 let awardsPromise;
@@ -47,7 +47,7 @@ async function installAwards() {
     await db.query('BEGIN');
     await db.query('SELECT pg_advisory_xact_lock(724190326)');
     await db.query('CREATE TABLE IF NOT EXISTS ls_reward_awards (order_id bigint PRIMARY KEY, customer_id bigint REFERENCES ls_customers(id), points integer NOT NULL)');
-    await db.query(\`CREATE OR REPLACE FUNCTION ls_award_confirmed() RETURNS trigger LANGUAGE plpgsql AS $func$
+    await db.query(`CREATE OR REPLACE FUNCTION ls_award_confirmed() RETURNS trigger LANGUAGE plpgsql AS $func$
     DECLARE cid bigint; pts integer;
     BEGIN
       IF lower(trim(coalesce(NEW.status,''))) NOT IN ('confirmée','confirmé','terminée','terminé','payée','payé','paid','completed','confirmed')
@@ -64,7 +64,7 @@ async function installAwards() {
       END IF;
       RETURN NEW;
     END;
-    $func$\`);
+    $func$`);
     await db.query('DROP TRIGGER IF EXISTS ls_award_confirmed_trigger ON lineshot_orders');
     await db.query('CREATE TRIGGER ls_award_confirmed_trigger AFTER INSERT OR UPDATE OF status,customer_email ON lineshot_orders FOR EACH ROW EXECUTE FUNCTION ls_award_confirmed()');
     await db.query('COMMIT');
