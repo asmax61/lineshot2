@@ -248,9 +248,10 @@ try {
   if (page === "index") {
     const old = "products.filter(p=>p.active).filter(p=>{";
     if (!html.includes(old)) throw new Error("Filtre catalogue introuvable");
-    html = html.replace(old, "products.filter(p=>p.active && !/(lunette|montre)/i.test([categoryFor(p),p.name,p.category].join(' '))).filter(p=>{");
+    html = html.replace(old, "products.filter(p=>p.active && !/(lunette|montre|glasses|watches?)/i.test(Object.values(p||{}).filter(v=>typeof v==='string').join(' '))).filter(p=>{");
   }
   if (page === "admin") {
+    const discontinuedCleanup = "<script id=\"lineshot-remove-discontinued\">(function(){const rx=/(lunette|montre|glasses|watches?)/i;const clean=()=>{const hs=[...document.querySelectorAll(\"h1,h2,h3,h4,[role=heading]\")];const ss=hs.filter(h=>/produit|inventaire|stock/i.test(h.textContent||\"\")).map(h=>h.closest(\"section,article,[class*=section],[class*=panel],[class*=card]\")||h.parentElement?.parentElement).filter(Boolean);for(const s of ss)s.querySelectorAll(\"tr,li,article,[class*=product],[data-product-id]\").forEach(e=>{if(rx.test(e.textContent||\"\"))e.remove()})};clean();new MutationObserver(clean).observe(document.documentElement,{childList:true,subtree:true});document.addEventListener(\"DOMContentLoaded\",clean)})();</script>";
     const extra = `
     <style>
     #ls-admin-tools{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
@@ -302,7 +303,7 @@ try {
     })();
     </script>`;
     const membersLink = '<a href="/admin-members.html" style="display:inline-flex;margin:12px 0;padding:11px 16px;border:1px solid #555;border-radius:12px;color:#fff;text-decoration:none;font-weight:700">Gestion des membres et des points</a>';
-    html = html.replace("</body>", membersLink + extra + statusEmails + "</body>");
+    html = html.replace("</body>", membersLink + discontinuedCleanup + extra + statusEmails + "</body>");
   }
   fs.writeFileSync(path.join(out, page + ".html"), html);
 }
