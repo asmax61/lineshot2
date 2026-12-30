@@ -158,6 +158,27 @@ for (const page of ["index", "admin", "information", "tracking"]) {
     html=html.replace("</body>",account+"</body>");
   }
   if (page === "index") {
+    const support = `
+    <style id="lineshot-support-contact">
+      #ls-support-contact{margin:42px auto 24px;padding:22px 18px;max-width:900px;background:#111;border:1px solid #303030;border-radius:18px;color:#fff;text-align:center}
+      #ls-support-contact h2{margin:0 0 8px;font-size:21px}
+      #ls-support-contact p{margin:0 0 16px;color:#aaa;font-size:13px}
+      #ls-support-contact .ls-support-links{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+      #ls-support-contact a{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 16px;border:1px solid #444;border-radius:11px;color:#fff;text-decoration:none;font-weight:700;font-size:14px}
+      #ls-support-contact a:hover{background:#222}
+    </style>
+    <section id="ls-support-contact" aria-label="Contacter le support">
+      <h2>Besoin d’aide ?</h2>
+      <p>Le support LINE$HOT est disponible par e-mail ou par téléphone.</p>
+      <div class="ls-support-links">
+        <a href="mailto:zakoshopbuissnes@gmail.com">✉ zakoshopbuissnes@gmail.com</a>
+        <a href="tel:+14387936848">☎ +1 438-793-6848</a>
+      </div>
+    </section>`;
+    html = html.replace("</body>", support + "</body>");
+  }
+
+  if (page === "index") {
     // LS5 uses the existing $5 promotion and its server-side rules.
     const promoPayload = "body:JSON.stringify({action,...data})";
     if (!html.includes(promoPayload)) throw new Error("Validation promo introuvable.");
