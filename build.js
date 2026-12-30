@@ -301,10 +301,13 @@ try {
       },true);
     })();
     </script>`;
-    html = html.replace("</body>", extra + statusEmails + "</body>");
+    const membersLink = '<a href="/admin-members.html" style="display:inline-flex;margin:12px 0;padding:11px 16px;border:1px solid #555;border-radius:12px;color:#fff;text-decoration:none;font-weight:700">Gestion des membres et des points</a>';
+    html = html.replace("</body>", membersLink + extra + statusEmails + "</body>");
   }
   fs.writeFileSync(path.join(out, page + ".html"), html);
 }
+
+fs.copyFileSync(path.join(root, "admin-members.html"), path.join(out, "admin-members.html"));
 
 async function download(url, filename) {
   const response = await fetch(url);
