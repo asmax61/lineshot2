@@ -82,7 +82,7 @@ for (const page of ["index", "admin", "information", "tracking"]) {
   if (page === "index") {
     const account = `
     <style>
-    #ls-account-btn{position:fixed;top:16px;right:82px;bottom:auto;left:auto;z-index:9998;background:#fff;color:#111;border:1px solid #aaa;padding:10px 14px;border-radius:30px;font-weight:700;cursor:pointer;box-shadow:0 4px 18px #0005}@media(max-width:480px){#ls-account-btn{top:12px;right:74px;padding:9px 11px;font-size:12px}}
+    #ls-account-btn{position:fixed;top:16px;right:74px;bottom:auto;left:auto;z-index:9998;background:#fff;color:#111;border:1px solid #aaa;padding:10px 14px;border-radius:30px;font-weight:700;white-space:nowrap;cursor:pointer;box-shadow:0 4px 18px #0005}@media(max-width:480px){#ls-account-btn{top:12px;right:68px;padding:9px 11px;font-size:12px}}
     #ls-account-dialog{background:#111;color:#fff;border:1px solid #555;border-radius:22px;width:min(92vw,420px);padding:24px;box-sizing:border-box}
     #ls-account-dialog::backdrop{background:#000b}
     #ls-account-dialog input,#ls-account-dialog button{display:block;width:100%;box-sizing:border-box;margin:10px 0;padding:12px;border-radius:10px}
@@ -90,6 +90,42 @@ for (const page of ["index", "admin", "information", "tracking"]) {
     #ls-account-dialog .ls-close{background:#333;color:white}
     </style>
     <button id="ls-account-btn" type="button">Mon compte · Points</button>
+    <script>
+    (function(){
+      const account=document.getElementById('ls-account-btn');
+      if(!account)return;
+      const findCart=()=>{
+        const nodes=[...document.querySelectorAll('button,a,[role="button"],[aria-label],[title],[id*="cart" i],[class*="cart" i],[id*="panier" i],[class*="panier" i]')];
+        const matches=nodes.filter(el=>{
+          if(el===account||account.contains(el)||!el.getClientRects().length)return false;
+          const label=[el.getAttribute('aria-label'),el.getAttribute('title'),el.id,typeof el.className==='string'?el.className:'',el.innerText].join(' ');
+          return /panier|cart|basket|shopping.?bag|\bag\b|🛒/i.test(label);
+        });
+        return matches.sort((a,b)=>{
+          const ar=a.getBoundingClientRect(),br=b.getBoundingClientRect();
+          const af=(getComputedStyle(a).position==='fixed'?0:1000)+Math.abs(ar.top-20)+Math.abs(innerWidth-ar.right);
+          const bf=(getComputedStyle(b).position==='fixed'?0:1000)+Math.abs(br.top-20)+Math.abs(innerWidth-br.right);
+          return af-bf;
+        })[0]||null;
+      };
+      const place=()=>{
+        const cart=findCart();
+        if(!cart){account.style.left='';account.style.right=innerWidth<=480?'68px':'74px';return;}
+        const r=cart.getBoundingClientRect(),w=account.getBoundingClientRect().width;
+        const gap=10;
+        let left=r.left-w-gap;
+        if(left<8){left=Math.min(innerWidth-w-8,Math.max(8,r.right+gap));}
+        account.style.left=Math.round(left)+'px';
+        account.style.right='auto';
+        account.style.top=Math.max(6,Math.round(r.top+(r.height-account.offsetHeight)/2))+'px';
+      };
+      place();
+      window.addEventListener('resize',place,{passive:true});
+      window.addEventListener('scroll',place,{passive:true});
+      new MutationObserver(place).observe(document.body,{childList:true,subtree:true,attributes:true});
+      setTimeout(place,250);setTimeout(place,1000);
+    })();
+    </script>
     <dialog id="ls-account-dialog">
     <h2>Club LINE$HOT</h2>
     <div id="ls-account-content"></div>
