@@ -19,8 +19,12 @@ CREATE TABLE IF NOT EXISTS ls_reward_redemptions(order_id bigint PRIMARY KEY,cus
 CREATE TABLE IF NOT EXISTS ls_reward_events(id bigserial PRIMARY KEY,customer_id bigint REFERENCES ls_customers(id),delta integer NOT NULL,reason text NOT NULL,created_at timestamptz DEFAULT now());`).catch(e=>{ready=null;throw e});}
 // Award only once when an order is confirmed, including if its email is saved later.
 async function installAwards(){
-await pool.query(`CREATE TABLE IF NOT EXISTS ls_reward_awards(order_id bigint PRIMARY KEY,customer_id bigint REFERENCES ls_customers(id),points integer NOT NULL);
-CREATE OR REPLACE FUNCTION ls_award_confirmed() RETURNS trigger LANGUAGE plpgsql AS $func$
+const db=await pool.connect();
+try{
+await db.query('BEGIN');
+await db.query('SELECT pg_advisory_xact_lock(724190326)');
+await db.query('CREATE TABLE IF NOT EXISTS ls_reward_awards(order_id bigint PRIMARY KEY,customer_id bigint REFERENCES ls_customers(id),points integer NOT NULL)');
+await db.query(`CREATE OR REPLACE FUNCTION ls_award_confirmed() RETURNS trigger LANGUAGE plpgsql AS $func$
 DECLARE cid bigint; pts integer;
 BEGIN
 IF lower(trim(coalesce(NEW.status,''))) NOT IN ('confirmée','confirmé','terminée','terminé','payée','payé','paid','completed','confirmed') OR NEW.customer_email IS NULL THEN RETURN NEW; END IF;
@@ -33,9 +37,31 @@ UPDATE ls_customers SET points=points+pts WHERE id=cid;
 INSERT INTO ls_reward_events(customer_id,delta,reason) VALUES(cid,pts,'Commande confirmée # '||NEW.id);
 END IF;
 RETURN NEW;
-END $func$;
-DROP TRIGGER IF EXISTS ls_award_confirmed_trigger ON lineshot_orders;
-CREATE TRIGGER ls_award_confirmed_trigger AFTER INSERT OR UPDATE OF status,customer_email ON lineshot_orders FOR EACH ROW EXECUTE FUNCTION ls_award_confirmed();`);
+END $funcconst {Pool}=require('pg');
+const nodemailer=require('nodemailer');
+const crypto=require('node:crypto');
+const {promisify}=require('node:util');
+const scrypt=promisify(crypto.scrypt);
+const pool=new Pool({connectionString:process.env.DATABASE_URL,max:2});
+const hash=x=>crypto.createHash('sha256').update(x).digest('hex');
+function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+async function sendWelcome(email,points){
+const user=String(process.env.GMAIL_USER||'').trim(),pass=String(process.env.GMAIL_APP_PASSWORD||'').replace(/\\s+/g,'');
+if(!user||!pass)throw Error('Service courriel non configuré');
+const transporter=nodemailer.createTransport({host:'smtp.gmail.com',port:465,secure:true,auth:{user,pass}});
+await transporter.sendMail({from:{name:'LINE$HOT',address:user},to:email,subject:'Bienvenue au Club LINE$HOT 🎉',text:'Bienvenue au Club LINE$HOT ! Ton compte est créé et tu reçois '+points+' points de bienvenue. Connecte-toi sur https://lineshot-shop-v2.vercel.app/ pour consulter tes points et tes récompenses.',html:'<!doctype html><html lang="fr"><body style="margin:0;background:#f4f4f4;padding:24px;font-family:Arial,sans-serif;color:#111"><div style="max-width:560px;margin:auto;background:#fff;padding:28px;border-radius:16px"><h1 style="letter-spacing:2px">LINE$HOT</h1><h2>Bienvenue au Club LINE$HOT</h2><p>Ton compte est créé avec succès.</p><p>Pour te souhaiter la bienvenue, nous t’offrons <b>'+points+' points</b>.</p><p>Connecte-toi sur <a href="https://lineshot-shop-v2.vercel.app/">LINE$HOT</a> pour consulter ton solde et utiliser tes récompenses.</p><p style="color:#777;font-size:12px">LINE$HOT · Canada</p></div></body></html>'});
+}
+let ready;
+function init(){return ready ||= pool.query(`CREATE TABLE IF NOT EXISTS ls_customers(id bigserial PRIMARY KEY,email text UNIQUE NOT NULL,pass text NOT NULL,salt text NOT NULL,points integer NOT NULL DEFAULT 50,created_at timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS ls_sessions(token text PRIMARY KEY,customer_id bigint REFERENCES ls_customers(id),expires timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS ls_reward_redemptions(order_id bigint PRIMARY KEY,customer_id bigint REFERENCES ls_customers(id),points integer NOT NULL);
+CREATE TABLE IF NOT EXISTS ls_reward_events(id bigserial PRIMARY KEY,customer_id bigint REFERENCES ls_customers(id),delta integer NOT NULL,reason text NOT NULL,created_at timestamptz DEFAULT now());`).catch(e=>{ready=null;throw e});}
+// Award only once when an order is confirmed, including if its email is saved later.
+);
+await db.query('DROP TRIGGER IF EXISTS ls_award_confirmed_trigger ON lineshot_orders');
+await db.query('CREATE TRIGGER ls_award_confirmed_trigger AFTER INSERT OR UPDATE OF status,customer_email ON lineshot_orders FOR EACH ROW EXECUTE FUNCTION ls_award_confirmed()');
+await db.query('COMMIT');
+}catch(e){await db.query('ROLLBACK');throw e}finally{db.release()}
 }
 let awardsReady;
 function awards(){return awardsReady ||= installAwards().catch(e=>{awardsReady=null;throw e})}
