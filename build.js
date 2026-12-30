@@ -82,7 +82,7 @@ for (const page of ["index", "admin", "information", "tracking"]) {
   if (page === "index") {
     const account = `
     <style>
-    #ls-account-btn{position:fixed;bottom:20px;left:16px;z-index:9998;background:#fff;color:#111;border:1px solid #aaa;padding:12px 18px;border-radius:30px;font-weight:700;cursor:pointer}
+    #ls-account-btn{position:fixed;top:16px;right:82px;bottom:auto;left:auto;z-index:9998;background:#fff;color:#111;border:1px solid #aaa;padding:10px 14px;border-radius:30px;font-weight:700;cursor:pointer;box-shadow:0 4px 18px #0005}@media(max-width:480px){#ls-account-btn{top:12px;right:74px;padding:9px 11px;font-size:12px}}
     #ls-account-dialog{background:#111;color:#fff;border:1px solid #555;border-radius:22px;width:min(92vw,420px);padding:24px;box-sizing:border-box}
     #ls-account-dialog::backdrop{background:#000b}
     #ls-account-dialog input,#ls-account-dialog button{display:block;width:100%;box-sizing:border-box;margin:10px 0;padding:12px;border-radius:10px}
