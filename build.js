@@ -248,7 +248,7 @@ try {
   if (page === "index") {
     const old = "products.filter(p=>p.active).filter(p=>{";
     if (!html.includes(old)) throw new Error("Filtre catalogue introuvable");
-    html = html.replace(old, "products.filter(p=>p.active && !['Lunettes','Montres'].includes(categoryFor(p))).filter(p=>{");
+    html = html.replace(old, "products.filter(p=>p.active && !/(lunette|montre)/i.test([categoryFor(p),p.name,p.category].join(' '))).filter(p=>{");
   }
   if (page === "admin") {
     const extra = `
