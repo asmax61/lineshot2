@@ -1,4 +1,10 @@
 {
   "buildCommand": "node build.js",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "crons": [
+    {
+      "path": "/api/daily-automation",
+      "schedule": "15 5 * * *"
+    }
+  ]
 }
