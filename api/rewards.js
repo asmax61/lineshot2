@@ -9,6 +9,28 @@ function init(){return ready ||= pool.query(`CREATE TABLE IF NOT EXISTS ls_custo
 CREATE TABLE IF NOT EXISTS ls_sessions(token text PRIMARY KEY,customer_id bigint REFERENCES ls_customers(id),expires timestamptz NOT NULL);
 CREATE TABLE IF NOT EXISTS ls_reward_redemptions(order_id bigint PRIMARY KEY,customer_id bigint REFERENCES ls_customers(id),points integer NOT NULL);
 CREATE TABLE IF NOT EXISTS ls_reward_events(id bigserial PRIMARY KEY,customer_id bigint REFERENCES ls_customers(id),delta integer NOT NULL,reason text NOT NULL,created_at timestamptz DEFAULT now());`).catch(e=>{ready=null;throw e});}
+// Award only once when an order is confirmed, including if its email is saved later.
+async function installAwards(){
+await pool.query(`CREATE TABLE IF NOT EXISTS ls_reward_awards(order_id bigint PRIMARY KEY,customer_id bigint REFERENCES ls_customers(id),points integer NOT NULL);
+CREATE OR REPLACE FUNCTION ls_award_confirmed() RETURNS trigger LANGUAGE plpgsql AS $
+DECLARE cid bigint; pts integer;
+BEGIN
+IF lower(trim(coalesce(NEW.status,''))) NOT IN ('confirmée','confirmé','terminée','terminé','payée','payé','paid','completed','confirmed') OR NEW.customer_email IS NULL THEN RETURN NEW; END IF;
+SELECT id INTO cid FROM ls_customers WHERE email=lower(trim(NEW.customer_email));
+IF cid IS NULL THEN RETURN NEW; END IF;
+pts := greatest(0, floor(NEW.total_cents::numeric/10)::integer);
+INSERT INTO ls_reward_awards(order_id,customer_id,points) VALUES(NEW.id,cid,pts) ON CONFLICT DO NOTHING;
+IF FOUND THEN
+UPDATE ls_customers SET points=points+pts WHERE id=cid;
+INSERT INTO ls_reward_events(customer_id,delta,reason) VALUES(cid,pts,'Commande confirmée # '||NEW.id);
+END IF;
+RETURN NEW;
+END $;
+DROP TRIGGER IF EXISTS ls_award_confirmed_trigger ON lineshot_orders;
+CREATE TRIGGER ls_award_confirmed_trigger AFTER INSERT OR UPDATE OF status,customer_email ON lineshot_orders FOR EACH ROW EXECUTE FUNCTION ls_award_confirmed();`);
+}
+let awardsReady;
+function awards(){return awardsReady ||= installAwards().catch(e=>{awardsReady=null;throw e})}
 async function password(p,s){return (await scrypt(p,s,64)).toString('hex')}
 module.exports=async(req,res)=>{
 res.setHeader('Cache-Control','no-store');
@@ -16,7 +38,7 @@ if(req.method!=='POST')return res.status(405).json({error:'Méthode non autoris�
 if(req.headers.origin && new URL(req.headers.origin).host!==req.headers.host)return res.status(403).json({error:'Origine refusée'});
 if(!process.env.DATABASE_URL)return res.status(503).json({error:'Base non configurée'});
 try{
-await init();
+await init();await awards();
 const b=req.body||{}, action=b.action;
 const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('ls_session='))?.slice(11)||'';
 const session=token?(await pool.query('SELECT c.id,c.email,c.points FROM ls_sessions s JOIN ls_customers c ON c.id=s.customer_id WHERE s.token=$1 AND s.expires>now()',[hash(token)])).rows[0]:null;
