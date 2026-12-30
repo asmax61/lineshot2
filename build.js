@@ -80,12 +80,6 @@ for (const page of ["index", "admin", "information", "tracking"]) {
   }
 
   if (page === "index") {
-    // Add LS5 as an alias of the existing $5 promotion.
-    // The existing promotion keeps its original minimum purchase and validation.
-    const promoEntry = /(["']?)NOEL5\\1\\s*:\\s*(\\{[^{}]*\\}|\\d+)/;
-    const match = html.match(promoEntry);
-    if (!match) throw new Error("Code promo NOEL5 introuvable : ajout LS5 annulé.");
-    html = html.replace(promoEntry, (entry) => entry + ",LS5:" + match[2]);
     const oldField = '<label>Instagram ou numéro<input class="field" name="contact" required maxlength="120" placeholder="@instagram ou 514..."></label>';
     const newField = oldField + '<label>Adresse e-mail<input class="field" type="email" name="email" required maxlength="254" placeholder="ton@email.com" autocomplete="email"></label>';
     if (!html.includes(oldField)) throw new Error("Champ de contact introuvable; formulaire non modifié.");
