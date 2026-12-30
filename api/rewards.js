@@ -1,9 +1,17 @@
 const {Pool}=require('pg');
+const nodemailer=require('nodemailer');
 const crypto=require('node:crypto');
 const {promisify}=require('node:util');
 const scrypt=promisify(crypto.scrypt);
 const pool=new Pool({connectionString:process.env.DATABASE_URL,max:2});
 const hash=x=>crypto.createHash('sha256').update(x).digest('hex');
+function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+async function sendWelcome(email,points){
+const user=String(process.env.GMAIL_USER||'').trim(),pass=String(process.env.GMAIL_APP_PASSWORD||'').replace(/\\s+/g,'');
+if(!user||!pass)throw Error('Service courriel non configuré');
+const transporter=nodemailer.createTransport({host:'smtp.gmail.com',port:465,secure:true,auth:{user,pass}});
+await transporter.sendMail({from:{name:'LINE$HOT',address:user},to:email,subject:'Bienvenue au Club LINE$HOT 🎉',text:'Bienvenue au Club LINE$HOT ! Ton compte est créé et tu reçois '+points+' points de bienvenue. Connecte-toi sur https://lineshot-shop-v2.vercel.app/ pour consulter tes points et tes récompenses.',html:'<!doctype html><html lang="fr"><body style="margin:0;background:#f4f4f4;padding:24px;font-family:Arial,sans-serif;color:#111"><div style="max-width:560px;margin:auto;background:#fff;padding:28px;border-radius:16px"><h1 style="letter-spacing:2px">LINE$HOT</h1><h2>Bienvenue au Club LINE$HOT</h2><p>Ton compte est créé avec succès.</p><p>Pour te souhaiter la bienvenue, nous t’offrons <b>'+points+' points</b>.</p><p>Connecte-toi sur <a href="https://lineshot-shop-v2.vercel.app/">LINE$HOT</a> pour consulter ton solde et utiliser tes récompenses.</p><p style="color:#777;font-size:12px">LINE$HOT · Canada</p></div></body></html>'});
+}
 let ready;
 function init(){return ready ||= pool.query(`CREATE TABLE IF NOT EXISTS ls_customers(id bigserial PRIMARY KEY,email text UNIQUE NOT NULL,pass text NOT NULL,salt text NOT NULL,points integer NOT NULL DEFAULT 50,created_at timestamptz DEFAULT now());
 CREATE TABLE IF NOT EXISTS ls_sessions(token text PRIMARY KEY,customer_id bigint REFERENCES ls_customers(id),expires timestamptz NOT NULL);
@@ -75,7 +83,13 @@ if(!row||!crypto.timingSafeEqual(Buffer.from(await password(p,row.salt),'hex'),B
 c={id:row.id,email:row.email,points:row.points};
 }
 const t=crypto.randomBytes(32).toString('hex');await pool.query("INSERT INTO ls_sessions(token,customer_id,expires) VALUES($1,$2,now()+interval '30 days')",[hash(t),c.id]);
-res.setHeader('Set-Cookie','ls_session='+t+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000');return res.json({customer:c});
+res.setHeader('Set-Cookie','ls_session='+t+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000');
+let welcomeEmailSent=null;
+if(action==='register'){
+try{await sendWelcome(c.email,c.points);welcomeEmailSent=true}
+catch(mailError){welcomeEmailSent=false;console.error('Welcome email failed',mailError)}
+}
+return res.json({customer:c,welcomeEmailSent});
 }
 return res.status(400).json({error:'Action inconnue'});
 }catch(e){console.error('Rewards API',e);return res.status(500).json({error:'Service temporairement indisponible.'})}
