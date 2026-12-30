@@ -80,6 +80,10 @@ for (const page of ["index", "admin", "information", "tracking"]) {
   }
 
   if (page === "index") {
+    // LS5 uses the existing $5 promotion and its server-side rules.
+    const promoPayload = "body:JSON.stringify({action,...data})";
+    if (!html.includes(promoPayload)) throw new Error("Validation promo introuvable.");
+    html = html.replace(promoPayload, "body:JSON.stringify({action,...data,code:String(data.code||'').toUpperCase()==='LS5'?'NOEL5':data.code})");
     const oldField = '<label>Instagram ou numéro<input class="field" name="contact" required maxlength="120" placeholder="@instagram ou 514..."></label>';
     const newField = oldField + '<label>Adresse e-mail<input class="field" type="email" name="email" required maxlength="254" placeholder="ton@email.com" autocomplete="email"></label>';
     if (!html.includes(oldField)) throw new Error("Champ de contact introuvable; formulaire non modifié.");
