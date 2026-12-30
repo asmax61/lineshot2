@@ -7,6 +7,7 @@ const hash=x=>crypto.createHash('sha256').update(x).digest('hex');
 let ready;
 function init(){return ready ||= pool.query(`CREATE TABLE IF NOT EXISTS ls_customers(id bigserial PRIMARY KEY,email text UNIQUE NOT NULL,pass text NOT NULL,salt text NOT NULL,points integer NOT NULL DEFAULT 50,created_at timestamptz DEFAULT now());
 CREATE TABLE IF NOT EXISTS ls_sessions(token text PRIMARY KEY,customer_id bigint REFERENCES ls_customers(id),expires timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS ls_reward_redemptions(order_id bigint PRIMARY KEY,customer_id bigint REFERENCES ls_customers(id),points integer NOT NULL);
 CREATE TABLE IF NOT EXISTS ls_reward_events(id bigserial PRIMARY KEY,customer_id bigint REFERENCES ls_customers(id),delta integer NOT NULL,reason text NOT NULL,created_at timestamptz DEFAULT now());`).catch(e=>{ready=null;throw e});}
 async function password(p,s){return (await scrypt(p,s,64)).toString('hex')}
 module.exports=async(req,res)=>{
@@ -19,6 +20,24 @@ await init();
 const b=req.body||{}, action=b.action;
 const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('ls_session='))?.slice(11)||'';
 const session=token?(await pool.query('SELECT c.id,c.email,c.points FROM ls_sessions s JOIN ls_customers c ON c.id=s.customer_id WHERE s.token=$1 AND s.expires>now()',[hash(token)])).rows[0]:null;
+if(action==='redeem'){
+if(!session)return res.status(401).json({error:'Connecte-toi.'});
+const id=String(b.orderId||''),points=Number(b.points);
+if(!/^\d+$/.test(id)||![500,1000,2000].includes(points))return res.status(400).json({error:'Récompense invalide.'});
+const db=await pool.connect();
+try{
+await db.query('BEGIN');
+const order=(await db.query('SELECT * FROM lineshot_orders WHERE id=$1 FOR UPDATE',[id])).rows[0];
+if(!order||order.customer_name!==String(b.name||'')||order.contact!==String(b.contact||'')||order.customer_email||!['À confirmer','Commande reçue','En attente de confirmation','En attente','Nouvelle',''].includes(String(order.status||'')))throw Error('Commande non admissible.');
+const prior=await db.query('SELECT 1 FROM ls_reward_redemptions WHERE order_id=$1',[id]);if(prior.rowCount)throw Error('Récompense déjà utilisée.');
+const cents=points; if(Number(order.total_cents)<cents)throw Error('Panier trop petit.');
+const updated=await db.query('UPDATE ls_customers SET points=points-$1 WHERE id=$2 AND points >= $1 RETURNING points',[points,session.id]);if(!updated.rowCount)throw Error('Points insuffisants.');
+await db.query('INSERT INTO ls_reward_redemptions(order_id,customer_id,points) VALUES($1,$2,$3)',[id,session.id,points]);
+await db.query('UPDATE lineshot_orders SET total_cents=total_cents-$1 WHERE id=$2',[cents,id]);
+await db.query('INSERT INTO ls_reward_events(customer_id,delta,reason) VALUES($1,$2,$3)',[session.id,-points,'Récompense commande #'+id]);
+await db.query('COMMIT');return res.json({discount_cents:cents,total_cents:Number(order.total_cents)-cents});
+}catch(e){await db.query('ROLLBACK');return res.status(400).json({error:e.message});}finally{db.release()}
+}
 if(action==='me')return res.json({customer:session||null});
 if(action==='logout'){if(token)await pool.query('DELETE FROM ls_sessions WHERE token=$1',[hash(token)]);res.setHeader('Set-Cookie','ls_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0');return res.json({ok:true})}
 if(action==='register'||action==='login'){
