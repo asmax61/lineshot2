@@ -183,29 +183,30 @@ for (const page of ["index", "admin", "information", "tracking"]) {
     const trackingButtonLayout = `
     <style id="ls-tracking-button-layout">
       #ls-inline-track-wrap{display:flex;justify-content:center;align-items:center;width:100%;margin:18px auto 26px;padding:0 16px;box-sizing:border-box}
-      #ls-inline-track-wrap a,#ls-inline-track-wrap button,#ls-inline-track-wrap [role="button"]{position:static!important;inset:auto!important;z-index:auto!important}
+      #ls-inline-track-wrap a,#ls-inline-track-wrap button{position:static!important;inset:auto!important;transform:none!important;display:inline-flex!important;align-items:center;justify-content:center;gap:8px;width:auto!important;min-width:0!important;min-height:38px!important;padding:9px 15px!important;border:1px solid #555!important;border-radius:999px!important;background:#fff!important;color:#111!important;font-size:13px!important;font-weight:700!important;line-height:1.2!important;box-shadow:0 3px 12px #0003!important;z-index:auto!important}
+      #ls-inline-track-wrap a:hover,#ls-inline-track-wrap button:hover{background:#e8e8e8!important}
     </style>
     <script id="ls-tracking-button-relocate">
     (function(){
       function moveTrackingButton(){
+        if(document.getElementById('ls-inline-track-wrap'))return;
+        const nodes=[...document.querySelectorAll('a,button,[role="button"]')];
+        const btn=nodes.find(el=>{
+          if(el.closest('#ls-inline-track-wrap'))return false;
+          const label=[el.innerText,el.getAttribute('aria-label'),el.getAttribute('title'),el.getAttribute('href'),el.id,typeof el.className==='string'?el.className:''].join(' ');
+          return /suivre\\s*(votre\\s*)?commande|order[-_ ]?tracking|tracking/i.test(label);
+        });
+        if(!btn)return;
         const headings=[...document.querySelectorAll('h1,h2,h3,h4,[role="heading"]')];
         const faq=headings.find(el=>/faq|questions? fréquentes|foire aux questions/i.test(el.innerText||el.textContent||''));
         if(!faq)return;
-        let faqSection=faq.closest('section,article,[id*="faq" i],[class*="faq" i]')||faq;
-        let wrap=document.getElementById('ls-inline-track-wrap');
-        if(!wrap){
-          const nodes=[...document.querySelectorAll('a,button,[role="button"]')];
-          const btn=nodes.find(el=>{
-            if(el.closest('#ls-inline-track-wrap'))return false;
-            const label=[el.innerText,el.getAttribute('aria-label'),el.getAttribute('title'),el.getAttribute('href'),el.id,typeof el.className==='string'?el.className:''].join(' ');
-            return /suivre\\s*(votre\\s*)?commande|order[-_ ]?tracking|tracking/i.test(label);
-          });
-          if(!btn)return;
-          wrap=document.createElement('div');
-          wrap.id='ls-inline-track-wrap';
-          wrap.appendChild(btn);
-        }
-        if(faqSection.parentNode && wrap.nextElementSibling!==faqSection)faqSection.parentNode.insertBefore(wrap,faqSection);
+        let faqSection=faq.closest('section,article,[id*="faq" i],[class*="faq" i]');
+        if(!faqSection)faqSection=faq;
+        const wrap=document.createElement('div');
+        wrap.id='ls-inline-track-wrap';
+        btn.parentNode.insertBefore(wrap,btn);
+        wrap.appendChild(btn);
+        faqSection.parentNode.insertBefore(wrap,faqSection);
       }
       moveTrackingButton();
       new MutationObserver(moveTrackingButton).observe(document.documentElement,{childList:true,subtree:true});
