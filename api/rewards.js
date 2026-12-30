@@ -50,7 +50,7 @@ const db=await pool.connect();
 try{
 await db.query('BEGIN');
 const order=(await db.query('SELECT * FROM lineshot_orders WHERE id=$1 FOR UPDATE',[id])).rows[0];
-if(!order||order.customer_name!==String(b.name||'')||order.contact!==String(b.contact||'')||order.customer_email||!['À confirmer','Commande reçue','En attente de confirmation','En attente','Nouvelle',''].includes(String(order.status||'')))throw Error('Commande non admissible.');
+if(!order||order.customer_name!==String(b.name||'')||order.contact!==String(b.contact||'')||String(order.customer_email||'').toLowerCase()!==session.email||!['À confirmer','Commande reçue','En attente de confirmation','En attente','Nouvelle',''].includes(String(order.status||'')))throw Error('Commande non admissible.');
 const prior=await db.query('SELECT 1 FROM ls_reward_redemptions WHERE order_id=$1',[id]);if(prior.rowCount)throw Error('Récompense déjà utilisée.');
 const cents=points; if(Number(order.total_cents)<cents)throw Error('Panier trop petit.');
 const updated=await db.query('UPDATE ls_customers SET points=points-$1 WHERE id=$2 AND points >= $1 RETURNING points',[points,session.id]);if(!updated.rowCount)throw Error('Points insuffisants.');
