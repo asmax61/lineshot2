@@ -81,78 +81,105 @@ for (const page of ["index", "admin", "information", "tracking"]) {
 
   if (page === "index") {
     const account = `
-    <style>
-    #ls-account-btn{position:fixed;top:16px;right:74px;bottom:auto;left:auto;z-index:9998;background:#fff;color:#111;border:1px solid #aaa;padding:10px 14px;border-radius:30px;font-weight:700;white-space:nowrap;cursor:pointer;box-shadow:0 4px 18px #0005}@media(max-width:480px){#ls-account-btn{top:12px;right:68px;padding:9px 11px;font-size:12px}}
-    #ls-account-dialog{background:#111;color:#fff;border:1px solid #555;border-radius:22px;width:min(92vw,420px);padding:24px;box-sizing:border-box}
-    #ls-account-dialog::backdrop{background:#000b}
-    #ls-account-dialog input,#ls-account-dialog button{display:block;width:100%;box-sizing:border-box;margin:10px 0;padding:12px;border-radius:10px}
-    #ls-account-dialog button{cursor:pointer;background:#fff;color:#111;border:0;font-weight:700}
-    #ls-account-dialog .ls-close{background:#333;color:white}
+    <style id="ls-account-premium">
+      #ls-account-btn{position:fixed;top:16px;right:74px;z-index:9998;background:#fff;color:#111;border:1px solid #aaa;padding:10px 14px;border-radius:30px;font-weight:750;white-space:nowrap;cursor:pointer;box-shadow:0 4px 18px #0005}
+      @media(max-width:480px){#ls-account-btn{top:12px;right:68px;padding:9px 11px;font-size:12px}}
+      #ls-account-dialog{width:min(94vw,480px);max-width:480px;max-height:88vh;overflow:auto;padding:0;border:1px solid #363636;border-radius:24px;background:#090909;color:#f7f7f7;box-shadow:0 24px 90px #000b}
+      #ls-account-dialog::backdrop{background:rgba(0,0,0,.78);backdrop-filter:blur(7px)}
+      #ls-account-dialog *{box-sizing:border-box}
+      #ls-account-dialog .ls-account-head{padding:23px 23px 17px;background:linear-gradient(135deg,#242424,#0b0b0b);border-bottom:1px solid #292929}
+      #ls-account-dialog .ls-eyebrow{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#aaa;font-weight:800}
+      #ls-account-dialog h2{margin:7px 0 0;font-size:25px;letter-spacing:-.8px;color:#fff}
+      #ls-account-dialog .ls-account-body{padding:20px 23px 23px}
+      #ls-account-dialog .ls-points-card{padding:20px;border:1px solid #444;border-radius:18px;background:linear-gradient(145deg,#242424,#101010)}
+      #ls-account-dialog .ls-points-label{font-size:11px;color:#bdbdbd;text-transform:uppercase;letter-spacing:.12em;font-weight:800}
+      #ls-account-dialog .ls-points-number{font-size:42px;line-height:1.1;font-weight:850;letter-spacing:-1.8px;margin:8px 0 4px;color:#fff}
+      #ls-account-dialog .ls-points-caption{font-size:12px;color:#aaa}
+      #ls-account-dialog .ls-progress-track{height:7px;border-radius:20px;background:#3b3b3b;overflow:hidden;margin:15px 0 8px}
+      #ls-account-dialog .ls-progress-fill{height:100%;background:#fff;border-radius:20px;transition:width .25s ease}
+      #ls-account-dialog .ls-progress-copy{display:flex;justify-content:space-between;gap:10px;font-size:11px;color:#bcbcbc}
+      #ls-account-dialog .ls-section-title{font-size:13px;font-weight:800;margin:22px 0 10px;color:#f5f5f5}
+      #ls-account-dialog .ls-rewards-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+      #ls-account-dialog .ls-reward{padding:12px 9px;border:1px solid #333;border-radius:14px;background:#151515;min-width:0}
+      #ls-account-dialog .ls-reward strong{display:block;font-size:18px;color:#fff}
+      #ls-account-dialog .ls-reward span{display:block;font-size:10px;color:#aaa;margin-top:4px;line-height:1.35}
+      #ls-account-dialog .ls-reward em{display:block;font-size:9px;font-style:normal;color:#ddd;margin-top:8px;font-weight:800}
+      #ls-account-dialog .ls-account-note{font-size:11px;line-height:1.55;color:#999;margin:12px 0 0}
+      #ls-account-dialog .ls-account-email{font-size:12px;color:#aaa;overflow-wrap:anywhere;margin:0 0 14px}
+      #ls-account-dialog input{display:block;width:100%;margin:9px 0;padding:13px 14px;min-height:46px;border:1px solid #393939;border-radius:12px;background:#151515;color:#fff;font:inherit}
+      #ls-account-dialog input:focus{outline:2px solid #777;outline-offset:1px}
+      #ls-account-dialog button{font:inherit;cursor:pointer}
+      #ls-account-dialog .ls-primary{width:100%;padding:13px 15px;border:0;border-radius:12px;background:#fff;color:#080808;font-weight:850;margin-top:8px}
+      #ls-account-dialog .ls-secondary{width:100%;padding:12px 15px;border:1px solid #414141;border-radius:12px;background:#171717;color:#fff;font-weight:700;margin-top:9px}
+      #ls-account-dialog button:disabled{opacity:.5;cursor:wait}
+      #ls-account-dialog .ls-close{width:34px;height:34px;border:1px solid #454545;border-radius:50%;background:#191919;color:#fff;font-size:18px;line-height:1}
+      #ls-account-dialog .ls-head-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+      #ls-account-msg{min-height:18px;margin:12px 0 0;color:#ddd;font-size:12px;line-height:1.45}
+      @media(max-width:390px){#ls-account-dialog .ls-account-body{padding:16px}#ls-account-dialog .ls-account-head{padding:19px 16px 15px}#ls-account-dialog .ls-rewards-grid{gap:6px}#ls-account-dialog .ls-reward{padding:10px 7px}#ls-account-dialog .ls-reward strong{font-size:16px}}
+      @media(prefers-reduced-motion:reduce){#ls-account-dialog .ls-progress-fill{transition:none}}
     </style>
-    <button id="ls-account-btn" type="button">Mon compte · Points</button>
-    <script>
-    (function(){
-      const account=document.getElementById('ls-account-btn');
-      if(!account)return;
-      const findCart=()=>{
-        const nodes=[...document.querySelectorAll('button,a,[role="button"],[aria-label],[title],[id*="cart" i],[class*="cart" i],[id*="panier" i],[class*="panier" i]')];
-        const matches=nodes.filter(el=>{
-          if(el===account||account.contains(el)||!el.getClientRects().length)return false;
-          const label=[el.getAttribute('aria-label'),el.getAttribute('title'),el.id,typeof el.className==='string'?el.className:'',el.innerText].join(' ');
-          return /panier|cart|basket|shopping.?bag|\bag\b|🛒/i.test(label);
-        });
-        return matches.sort((a,b)=>{
-          const ar=a.getBoundingClientRect(),br=b.getBoundingClientRect();
-          const af=(getComputedStyle(a).position==='fixed'?0:1000)+Math.abs(ar.top-20)+Math.abs(innerWidth-ar.right);
-          const bf=(getComputedStyle(b).position==='fixed'?0:1000)+Math.abs(br.top-20)+Math.abs(innerWidth-br.right);
-          return af-bf;
-        })[0]||null;
-      };
-      const place=()=>{
-        const cart=findCart();
-        if(!cart){account.style.left='';account.style.right=innerWidth<=480?'68px':'74px';return;}
-        const r=cart.getBoundingClientRect(),w=account.getBoundingClientRect().width;
-        const gap=10;
-        let left=r.left-w-gap;
-        if(left<8){left=Math.min(innerWidth-w-8,Math.max(8,r.right+gap));}
-        account.style.left=Math.round(left)+'px';
-        account.style.right='auto';
-        account.style.top=Math.max(6,Math.round(r.top+(r.height-account.offsetHeight)/2))+'px';
-      };
-      place();
-      window.addEventListener('resize',place,{passive:true});
-      window.addEventListener('scroll',place,{passive:true});
-      new MutationObserver(place).observe(document.body,{childList:true,subtree:true,attributes:true});
-      setTimeout(place,250);setTimeout(place,1000);
-    })();
-    </script>
-    <dialog id="ls-account-dialog">
-    <h2>Club LINE$HOT</h2>
-    <div id="ls-account-content"></div>
-    <p id="ls-account-msg" role="status"></p>
-    <button class="ls-close" id="ls-account-close" type="button">Fermer</button>
+    <button id="ls-account-btn" type="button" aria-haspopup="dialog">Mon compte · Points</button>
+    <dialog id="ls-account-dialog" aria-labelledby="ls-account-title">
+      <div class="ls-account-head"><div class="ls-head-row"><span class="ls-eyebrow">LINE$HOT MEMBERS CLUB</span><button class="ls-close" id="ls-account-close" type="button" aria-label="Fermer">×</button></div><h2 id="ls-account-title">Ton espace membre</h2></div>
+      <div class="ls-account-body"><div id="ls-account-content"></div><p id="ls-account-msg" role="status" aria-live="polite"></p></div>
     </dialog>
     <script>
     (function(){
-      const d=document.getElementById('ls-account-dialog'), c=document.getElementById('ls-account-content'), msg=document.getElementById('ls-account-msg');
-      async function api(action,data={}){
-        const r=await fetch('/api/rewards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data})});
-        const j=await r.json();if(!r.ok)throw Error(j.error||'Erreur');return j;
+      const d=document.getElementById('ls-account-dialog'),c=document.getElementById('ls-account-content'),msg=document.getElementById('ls-account-msg'),openBtn=document.getElementById('ls-account-btn');
+      async function api(action,data){
+        const r=await fetch('/api/rewards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action:action},data||{}))});
+        const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Une erreur est survenue.');return j;
+      }
+      function rewards(points){
+        const grid=document.createElement('div');grid.className='ls-rewards-grid';
+        [{points:500,value:'5 $'},{points:1000,value:'10 $'},{points:2000,value:'20 $'}].forEach(function(item){
+          const card=document.createElement('div');card.className='ls-reward';
+          const amount=document.createElement('strong');amount.textContent=item.value;
+          const cost=document.createElement('span');cost.textContent=item.points.toLocaleString('fr-CA')+' points';
+          const state=document.createElement('em');state.textContent=points>=item.points?'DISPONIBLE':'À DÉBLOQUER';
+          card.append(amount,cost,state);grid.appendChild(card);
+        });return grid;
       }
       function show(customer){
-        msg.textContent='';
+        msg.textContent='';c.replaceChildren();
         if(customer){
-          c.innerHTML='<p id="ls-email"></p><h3 id="ls-points"></h3><p>500 points = 5 $ · 1 000 = 10 $ · 2 000 = 20 $</p><p>Les récompenses sont à valider avec l’équipe.</p><button id="ls-logout">Déconnexion</button>';
-          c.querySelector('#ls-email').textContent=customer.email;
-          c.querySelector('#ls-points').textContent=customer.points+' points';
-          c.querySelector('#ls-logout').onclick=async()=>{try{await api('logout');show(null)}catch(e){msg.textContent=e.message}};
+          const points=Math.max(0,Number(customer.points)||0),levels=[500,1000,2000],next=levels.find(function(n){return points<n;}),target=next||2000,pct=Math.min(100,Math.round(points/target*100));
+          const email=document.createElement('p');email.className='ls-account-email';email.textContent=customer.email;
+          const card=document.createElement('section');card.className='ls-points-card';
+          const label=document.createElement('div');label.className='ls-points-label';label.textContent='Ton solde fidélité';
+          const number=document.createElement('div');number.className='ls-points-number';number.textContent=points.toLocaleString('fr-CA');
+          const caption=document.createElement('div');caption.className='ls-points-caption';caption.textContent='points LINE$HOT';
+          const track=document.createElement('div');track.className='ls-progress-track';
+          const fill=document.createElement('div');fill.className='ls-progress-fill';fill.style.width=pct+'%';track.appendChild(fill);
+          const progress=document.createElement('div');progress.className='ls-progress-copy';
+          const left=document.createElement('span');left.textContent=next?(next-points).toLocaleString('fr-CA')+' points avant '+(next/100)+' $':'Toutes les récompenses sont débloquées';
+          const right=document.createElement('span');right.textContent=pct+'%';progress.append(left,right);
+          card.append(label,number,caption,track,progress);
+          const title=document.createElement('h3');title.className='ls-section-title';title.textContent='Tes récompenses';
+          const note=document.createElement('p');note.className='ls-account-note';note.textContent='Utilise tes points au moment de passer commande. 500 points = 5 $ de réduction. Les récompenses sont soumises aux conditions de la boutique.';
+          const logout=document.createElement('button');logout.type='button';logout.className='ls-secondary';logout.textContent='Se déconnecter';
+          logout.addEventListener('click',async function(){logout.disabled=true;try{await api('logout');show(null);msg.textContent='Tu es déconnecté.';}catch(error){msg.textContent=error.message;logout.disabled=false;}});
+          c.append(email,card,title,rewards(points),note,logout);
         }else{
-          c.innerHTML='<p>Crée ton compte et reçois 50 points de bienvenue.</p><form id="ls-auth"><input type="email" name="email" placeholder="Courriel" required autocomplete="email"><input type="password" name="password" placeholder="Mot de passe (8 caractères min.)" minlength="8" maxlength="128" required autocomplete="current-password"><button type="submit" value="login">Connexion</button><button type="submit" value="register">Créer un compte</button></form>';
-          c.querySelector('form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const b=e.submitter;const buttons=c.querySelectorAll('button');buttons.forEach(x=>x.disabled=true);try{const j=await api(b?.value||'login',{email:f.get('email'),password:f.get('password')});show(j.customer);if(b?.value==='register')msg.textContent=j.welcomeEmailSent?'Un e-mail de bienvenue vient de t’être envoyé. Vérifie aussi tes spams.':'Compte créé, mais l’e-mail de bienvenue n’a pas pu être envoyé. Vérifie la configuration Gmail.';}catch(err){msg.textContent=err.message;buttons.forEach(x=>x.disabled=false)}};
+          const intro=document.createElement('p');intro.className='ls-account-note';intro.textContent='Connecte-toi pour consulter ton solde et utiliser tes points. Nouveau ici ? Crée ton compte et reçois 50 points de bienvenue.';
+          const form=document.createElement('form');form.id='ls-auth';
+          const email=document.createElement('input');email.type='email';email.name='email';email.placeholder='Adresse e-mail';email.required=true;email.maxLength=254;email.autocomplete='email';
+          const password=document.createElement('input');password.type='password';password.name='password';password.placeholder='Mot de passe (8 caractères minimum)';password.minLength=8;password.maxLength=128;password.required=true;password.autocomplete='current-password';
+          const login=document.createElement('button');login.type='submit';login.value='login';login.className='ls-primary';login.textContent='Se connecter';
+          const register=document.createElement('button');register.type='submit';register.value='register';register.className='ls-secondary';register.textContent='Créer mon compte · +50 points';
+          form.append(email,password,login,register);
+          form.addEventListener('submit',async function(event){
+            event.preventDefault();const action=event.submitter&&event.submitter.value==='register'?'register':'login',buttons=form.querySelectorAll('button');
+            buttons.forEach(function(button){button.disabled=true;});msg.textContent='Connexion en cours…';
+            try{const result=await api(action,{email:email.value,password:password.value});show(result.customer);if(action==='register')msg.textContent=result.welcomeEmailSent?'Compte créé ! Ton e-mail de bienvenue a été envoyé.':'Compte créé ! L’e-mail de bienvenue n’a pas pu être envoyé; vérifie la configuration Gmail.';}
+            catch(error){msg.textContent=error.message;buttons.forEach(function(button){button.disabled=false;});}
+          });
+          c.append(intro,form);
         }
       }
-      document.getElementById('ls-account-btn').onclick=async()=>{d.showModal();c.textContent='Chargement…';msg.textContent='';try{show((await api('me')).customer)}catch(e){c.textContent='';msg.textContent=e.message}};
-      document.getElementById('ls-account-close').onclick=()=>d.close();
+      openBtn.addEventListener('click',async function(){if(!d.open)d.showModal();c.textContent='Chargement du compte…';msg.textContent='';try{show((await api('me')).customer);}catch(error){c.textContent='Impossible de charger le compte.';msg.textContent=error.message;}});
+      document.getElementById('ls-account-close').addEventListener('click',function(){d.close();});
+      d.addEventListener('click',function(event){if(event.target===d)d.close();});
     })();
     </script>`;
     html=html.replace("</body>",account+"</body>");
