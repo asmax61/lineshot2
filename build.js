@@ -172,7 +172,7 @@ for (const page of ["index", "admin", "information", "tracking"]) {
           form.addEventListener('submit',async function(event){
             event.preventDefault();const action=event.submitter&&event.submitter.value==='register'?'register':'login',buttons=form.querySelectorAll('button');
             buttons.forEach(function(button){button.disabled=true;});msg.textContent='Connexion en cours…';
-            try{const result=await api(action,{email:email.value,password:password.value});show(result.customer);if(action==='register')msg.textContent=result.welcomeEmailSent?'Compte créé ! Ton e-mail de bienvenue a été envoyé.':'Compte créé ! L’e-mail de bienvenue n’a pas pu être envoyé; vérifie la configuration Gmail.';}
+            try{const result=await api(action,{email:email.value,password:password.value,referralCode:(sessionStorage.getItem('ls_referral_code')||new URLSearchParams(location.search).get('ref')||'').toUpperCase()});show(result.customer);if(action==='register')msg.textContent=result.welcomeEmailSent?'Compte créé ! Ton e-mail de bienvenue a été envoyé.':'Compte créé ! L’e-mail de bienvenue n’a pas pu être envoyé; vérifie la configuration Gmail.';}
             catch(error){msg.textContent=error.message;buttons.forEach(function(button){button.disabled=false;});}
           });
           c.append(intro,form);
