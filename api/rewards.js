@@ -45,10 +45,8 @@ function init() {
     referral_code text UNIQUE NOT NULL,
     status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','completed','rejected')),
     created_at timestamptz NOT NULL DEFAULT now(),
-    completed_at timestamptz,
-    discount_order_id bigint UNIQUE
+    completed_at timestamptz
   );
-  ALTER TABLE ls_referrals ADD COLUMN IF NOT EXISTS discount_order_id bigint UNIQUE;
   CREATE TABLE IF NOT EXISTS ls_referral_rewards (
     id bigserial PRIMARY KEY,
     customer_id bigint NOT NULL REFERENCES ls_customers(id) ON DELETE CASCADE,
@@ -92,8 +90,6 @@ async function installAwards() {
       RETURN NEW;
     END;
     $func$`);
-    await db.query('DROP TRIGGER IF EXISTS ls_award_confirmed_trigger ON lineshot_orders');
-    await db.query('CREATE TRIGGER ls_award_confirmed_trigger AFTER INSERT OR UPDATE OF status,customer_email ON lineshot_orders FOR EACH ROW EXECUTE FUNCTION ls_award_confirmed()');
     await db.query(`CREATE OR REPLACE FUNCTION ls_complete_referral() RETURNS trigger LANGUAGE plpgsql AS $func$
     DECLARE cid bigint; rid bigint; referrer bigint;
     BEGIN
@@ -202,8 +198,9 @@ async function installAwards() {
       RETURN NEW;
     END;
     $func$`);
-    await db.query('DROP TRIGGER IF EXISTS ls_award_confirmed_trigger ON lineshot_orders');
 );
+    await db.query('DROP TRIGGER IF EXISTS ls_award_confirmed_trigger ON lineshot_orders');
+    await db.query('CREATE TRIGGER ls_award_confirmed_trigger AFTER INSERT OR UPDATE OF status,customer_email ON lineshot_orders FOR EACH ROW EXECUTE FUNCTION ls_award_confirmed()');
     await db.query('DROP TRIGGER IF EXISTS ls_complete_referral_trigger ON lineshot_orders');
     await db.query('CREATE TRIGGER ls_complete_referral_trigger AFTER INSERT OR UPDATE OF status,customer_email ON lineshot_orders FOR EACH ROW EXECUTE FUNCTION ls_complete_referral()');
     await db.query('COMMIT');
