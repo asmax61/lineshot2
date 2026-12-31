@@ -204,6 +204,21 @@ for (const page of ["index", "admin", "information", "tracking"]) {
       .member-nav{max-width:760px;margin:auto;display:flex;align-items:center;justify-content:space-between;padding:20px 0;border-bottom:1px solid #353535}
       .member-nav a{color:#fff;text-decoration:none;font-size:14px;font-weight:700}
       .member-brand{font-size:22px!important;letter-spacing:-1px}
+      .member-menu-btn{width:42px;height:42px;display:grid;place-items:center;border:1px solid #414141;border-radius:13px;background:#151515;color:#fff;font-size:22px;line-height:1;cursor:pointer}
+      .member-nav{position:relative}
+      .member-drawer{position:fixed;z-index:10000;inset:0;visibility:hidden;pointer-events:none}
+      .member-drawer.is-open{visibility:visible;pointer-events:auto}
+      .member-drawer-backdrop{position:absolute;inset:0;background:#000b;opacity:0;transition:opacity .22s}
+      .member-drawer.is-open .member-drawer-backdrop{opacity:1}
+      .member-drawer-panel{position:absolute;inset:0 auto 0 0;width:min(86vw,340px);padding:24px 20px;background:#101010;border-right:1px solid #383838;transform:translateX(-102%);transition:transform .25s ease;box-shadow:20px 0 60px #0008}
+      .member-drawer.is-open .member-drawer-panel{transform:translateX(0)}
+      .member-drawer-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:22px;border-bottom:1px solid #333;margin-bottom:14px}
+      .member-drawer-head strong{font-size:18px;letter-spacing:-.5px}
+      .member-drawer-close{width:36px;height:36px;border:1px solid #444;border-radius:50%;background:#1b1b1b;color:#fff;font-size:22px;cursor:pointer}
+      .member-drawer a,.member-drawer .member-soon{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 10px;border-bottom:1px solid #292929;color:#f5f5f5;text-decoration:none;font-size:14px;font-weight:700}
+      .member-drawer .member-soon{color:#777;cursor:default}
+      .member-drawer small{font-size:9px;letter-spacing:.1em;color:#888}
+      body.member-menu-open{overflow:hidden}
       .member-intro{max-width:520px;margin:32px auto 0}
       .member-intro small{font-size:11px;letter-spacing:.22em;color:#aaa;font-weight:700}
       .member-intro h1{font-size:clamp(32px,8vw,48px);letter-spacing:-.06em;line-height:1.05;margin:10px 0}
@@ -224,7 +239,7 @@ for (const page of ["index", "admin", "information", "tracking"]) {
       #ls-account-dialog .ls-secondary{background:#191919;color:#fff;border:1px solid #444}
       @media(max-width:480px){body{padding:0 12px 28px}.member-intro{margin-top:24px}#ls-account-dialog{margin:18px auto;border-radius:20px}#ls-account-dialog .ls-account-head,#ls-account-dialog .ls-account-body{padding:18px}}
     </style>`;
-    const nav='<nav class="member-nav"><a class="member-brand" href="/#shop">LINE$HOT</a><a href="/#shop">← Boutique</a></nav><section class="member-intro"><small>MEMBERS CLUB</small><h1>Mon espace</h1><p>Retrouve tes points et tes récompenses LINE$HOT.</p></section>';
+    const nav='<nav class="member-nav"><button class="member-menu-btn" id="member-menu-open" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="member-drawer">☰</button><a class="member-brand" href="/#shop">LINE$HOT</a><a href="/#shop">← Boutique</a></nav><div class="member-drawer" id="member-drawer" aria-hidden="true"><div class="member-drawer-backdrop" data-menu-close></div><aside class="member-drawer-panel" role="dialog" aria-modal="true" aria-label="Menu de navigation"><div class="member-drawer-head"><strong>MENU LINE$HOT</strong><button class="member-drawer-close" type="button" data-menu-close aria-label="Fermer le menu">×</button></div><a href="#member-top">Mon espace</a><a href="#ls-account-dialog">Points &amp; récompenses</a><span class="member-soon">Favoris <small>BIENTÔT</small></span><span class="member-soon">Alertes de stock <small>BIENTÔT</small></span><span class="member-soon">Avis clients <small>BIENTÔT</small></span><span class="member-soon">Parrainage <small>BIENTÔT</small></span><a href="/#shop">Retour à la boutique <span>↗</span></a></aside></div><section class="member-intro" id="member-top"><small>MEMBERS CLUB</small><h1>Mon espace</h1><p>Retrouve tes points et tes récompenses LINE$HOT.</p></section><script>(function(){const drawer=document.getElementById("member-drawer"),open=document.getElementById("member-menu-open");if(!drawer||!open)return;function close(){drawer.classList.remove("is-open");drawer.setAttribute("aria-hidden","true");open.setAttribute("aria-expanded","false");document.body.classList.remove("member-menu-open");}function show(){drawer.classList.add("is-open");drawer.setAttribute("aria-hidden","false");open.setAttribute("aria-expanded","true");document.body.classList.add("member-menu-open");const closeBtn=drawer.querySelector(".member-drawer-close");if(closeBtn)closeBtn.focus();}open.addEventListener("click",show);drawer.querySelectorAll("[data-menu-close]").forEach(el=>el.addEventListener("click",close));drawer.querySelectorAll("a").forEach(el=>el.addEventListener("click",close));document.addEventListener("keydown",e=>{if(e.key==="Escape")close();});})();</script>';
     fs.writeFileSync(path.join(out,'account.html'),'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mon compte · LINE$HOT</title>'+layout+'</head><body>'+nav+member+'</body></html>');
     const link=`<style id="ls-member-nav-style">
       #ls-account-bar{display:flex;justify-content:flex-end;align-items:center;position:static!important;inset:auto!important;transform:none!important;width:100%;padding:10px 16px;background:#080808;border-bottom:1px solid #292929;box-sizing:border-box}
