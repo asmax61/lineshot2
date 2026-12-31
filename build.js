@@ -125,6 +125,7 @@ for (const page of ["index", "admin", "information", "tracking"]) {
     </dialog>
     <script>
     (function(){
+      const bar=document.getElementById('ls-account-bar');const header=document.querySelector('header');if(header&&bar)header.insertAdjacentElement('afterend',bar);
       const d=document.getElementById('ls-account-dialog'),c=document.getElementById('ls-account-content'),msg=document.getElementById('ls-account-msg'),openBtn=document.getElementById('ls-account-btn');
       async function api(action,data){
         const r=await fetch('/api/rewards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action:action},data||{}))});
