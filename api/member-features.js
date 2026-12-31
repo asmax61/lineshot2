@@ -4,53 +4,67 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3, conn
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
 let initPromise;
 function init() {
-  return initPromise ||= pool.query(`
-    CREATE TABLE IF NOT EXISTS ls_favorites (
-      customer_id bigint NOT NULL REFERENCES ls_customers(id) ON DELETE CASCADE,
-      product_id text NOT NULL,
-      created_at timestamptz NOT NULL DEFAULT now(),
-      PRIMARY KEY(customer_id, product_id)
-    );
-    CREATE TABLE IF NOT EXISTS ls_restock_subscriptions (
-      id bigserial PRIMARY KEY,
-      customer_id bigint NOT NULL REFERENCES ls_customers(id) ON DELETE CASCADE,
-      product_id text NOT NULL,
-      created_at timestamptz NOT NULL DEFAULT now(),
-      notified_at timestamptz,
-      UNIQUE(customer_id, product_id)
-    );
-    CREATE TABLE IF NOT EXISTS ls_reviews (
-      id bigserial PRIMARY KEY,
-      customer_id bigint NOT NULL REFERENCES ls_customers(id) ON DELETE CASCADE,
-      order_id bigint NOT NULL UNIQUE,
-      rating integer NOT NULL CHECK(rating BETWEEN 1 AND 5),
-      comment text NOT NULL,
-      photo_data text,
-      status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
-      created_at timestamptz NOT NULL DEFAULT now()
-    );
-    CREATE INDEX IF NOT EXISTS ls_reviews_status_created_idx ON ls_reviews(status, created_at DESC);
-    CREATE TABLE IF NOT EXISTS ls_referrals (
-      id bigserial PRIMARY KEY,
-      referrer_id bigint NOT NULL REFERENCES ls_customers(id) ON DELETE CASCADE,
-      referred_id bigint UNIQUE REFERENCES ls_customers(id) ON DELETE CASCADE,
-      referral_code text UNIQUE NOT NULL,
-      status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','completed','rejected')),
-      created_at timestamptz NOT NULL DEFAULT now(),
-      completed_at timestamptz,
-      discount_order_id bigint UNIQUE
-    );
-    ALTER TABLE ls_referrals ADD COLUMN IF NOT EXISTS discount_order_id bigint UNIQUE;
-    CREATE TABLE IF NOT EXISTS ls_referral_rewards (
-      id bigserial PRIMARY KEY,
-      customer_id bigint NOT NULL REFERENCES ls_customers(id) ON DELETE CASCADE,
-      referral_id bigint NOT NULL UNIQUE REFERENCES ls_referrals(id) ON DELETE CASCADE,
-      discount_percent integer NOT NULL DEFAULT 20 CHECK(discount_percent=20),
-      used_order_id bigint UNIQUE,
-      created_at timestamptz NOT NULL DEFAULT now(),
-      used_at timestamptz
-    );
-  `).catch(e => { initPromise = null; throw e; });
+  return initPromise ||= (async () => {
+    const db = await pool.connect();
+    try {
+      await db.query('BEGIN');
+      await db.query('SELECT pg_advisory_xact_lock(724190327)');
+      await db.query(`
+        CREATE TABLE IF NOT EXISTS ls_favorites (
+          customer_id bigint NOT NULL REFERENCES ls_customers(id) ON DELETE CASCADE,
+          product_id text NOT NULL,
+          created_at timestamptz NOT NULL DEFAULT now(),
+          PRIMARY KEY(customer_id, product_id)
+        );
+        CREATE TABLE IF NOT EXISTS ls_restock_subscriptions (
+          id bigserial PRIMARY KEY,
+          customer_id bigint NOT NULL REFERENCES ls_customers(id) ON DELETE CASCADE,
+          product_id text NOT NULL,
+          created_at timestamptz NOT NULL DEFAULT now(),
+          notified_at timestamptz,
+          UNIQUE(customer_id, product_id)
+        );
+        CREATE TABLE IF NOT EXISTS ls_reviews (
+          id bigserial PRIMARY KEY,
+          customer_id bigint NOT NULL REFERENCES ls_customers(id) ON DELETE CASCADE,
+          order_id bigint NOT NULL UNIQUE,
+          rating integer NOT NULL CHECK(rating BETWEEN 1 AND 5),
+          comment text NOT NULL,
+          photo_data text,
+          status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+          created_at timestamptz NOT NULL DEFAULT now()
+        );
+        CREATE INDEX IF NOT EXISTS ls_reviews_status_created_idx ON ls_reviews(status, created_at DESC);
+        CREATE TABLE IF NOT EXISTS ls_referrals (
+          id bigserial PRIMARY KEY,
+          referrer_id bigint NOT NULL REFERENCES ls_customers(id) ON DELETE CASCADE,
+          referred_id bigint UNIQUE REFERENCES ls_customers(id) ON DELETE CASCADE,
+          referral_code text UNIQUE NOT NULL,
+          status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','completed','rejected')),
+          created_at timestamptz NOT NULL DEFAULT now(),
+          completed_at timestamptz,
+          discount_order_id bigint UNIQUE
+        );
+        ALTER TABLE ls_referrals ADD COLUMN IF NOT EXISTS discount_order_id bigint UNIQUE;
+        CREATE TABLE IF NOT EXISTS ls_referral_rewards (
+          id bigserial PRIMARY KEY,
+          customer_id bigint NOT NULL REFERENCES ls_customers(id) ON DELETE CASCADE,
+          referral_id bigint NOT NULL UNIQUE REFERENCES ls_referrals(id) ON DELETE CASCADE,
+          discount_percent integer NOT NULL DEFAULT 20 CHECK(discount_percent=20),
+          used_order_id bigint UNIQUE,
+          created_at timestamptz NOT NULL DEFAULT now(),
+          used_at timestamptz
+        );
+      `);
+      await db.query('COMMIT');
+    } catch (e) {
+      await db.query('ROLLBACK');
+      initPromise = null;
+      throw e;
+    } finally {
+      db.release();
+    }
+  })();
 }
 function sameSecret(a, b) {
   const x = Buffer.from(String(a || "")), y = Buffer.from(String(b || ""));
