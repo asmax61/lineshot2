@@ -43,7 +43,7 @@ module.exports = async (req, res) => {
 
   try {
     const saved = await pool.query(
-      "UPDATE lineshot_orders SET customer_email = $1 WHERE id = $2 AND customer_name = $3 AND contact = $4 RETURNING id",
+      "UPDATE lineshot_orders SET customer_email = $1 WHERE id = $2 AND customer_name = $3 AND contact = $4 AND (customer_email IS NULL OR lower(customer_email) = lower($1)) RETURNING id",
       [email, Number(orderId), name, contact]
     );
     if (saved.rowCount !== 1) {
