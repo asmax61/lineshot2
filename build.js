@@ -479,6 +479,7 @@ try {
     const membersLink = '<a href="/admin-members.html" style="display:inline-flex;margin:12px 0;padding:11px 16px;border:1px solid #555;border-radius:12px;color:#fff;text-decoration:none;font-weight:700">Gestion des membres et des points</a> <a href="/admin-member-dashboard.html" style="display:inline-flex;margin:12px 0;padding:11px 16px;border:1px solid #555;border-radius:12px;color:#fff;text-decoration:none;font-weight:700">Tableau de bord membres &amp; avis</a>';
     html = html.replace("</body>", membersLink + discontinuedCleanup + extra + statusEmails + "</body>");
   }
+  if (page === "index") html = html.replace("Commande confirmée ! Vérifiez vos courriels", "Demande envoyée — en attente de confirmation. Vérifie tes courriels");
   fs.writeFileSync(path.join(out, page + ".html"), html);
 }
 
@@ -498,7 +499,7 @@ async function main() {
     "logo-lineshot.png"
   );
   await download(
-    "https://lineshot-shop-v2-8feg3et22-monoziyadi-3092s-projects.vercel.app/watch-drop-002.webp",
+    "/watch-drop-002.webp",
     "watch-drop-002.webp"
   );
   console.log("LINE$HOT build ready:", fs.readdirSync(out).join(", "));
