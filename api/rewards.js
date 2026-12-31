@@ -45,8 +45,10 @@ function init() {
     referral_code text UNIQUE NOT NULL,
     status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','completed','rejected')),
     created_at timestamptz NOT NULL DEFAULT now(),
-    completed_at timestamptz
+    completed_at timestamptz,
+    discount_order_id bigint UNIQUE
   );
+  ALTER TABLE ls_referrals ADD COLUMN IF NOT EXISTS discount_order_id bigint UNIQUE;
   CREATE TABLE IF NOT EXISTS ls_referral_rewards (
     id bigserial PRIMARY KEY,
     customer_id bigint NOT NULL REFERENCES ls_customers(id) ON DELETE CASCADE,
@@ -309,7 +311,7 @@ module.exports = async (req, res) => {
         if(Number(order.total_cents)<2500) throw new Error('Le parrainage est valide à partir de 25 $ d’achat.');
         const prior=await db.query('SELECT 1 FROM ls_referral_order_discounts WHERE order_id=$1',[orderId]);
         if(prior.rowCount) throw new Error('Réduction déjà appliquée.');
-        const referral=(await db.query(`SELECT r.id,r.status FROM ls_referrals r WHERE r.referred_id=$1 AND r.status='pending'`,[session.id])).rows[0];
+        const referral=(await db.query(`SELECT r.id,r.status FROM ls_referrals r WHERE r.referred_id=$1 AND r.status='pending' AND r.discount_order_id IS NULL`,[session.id])).rows[0];
         const reward=(await db.query('SELECT id,referral_id FROM ls_referral_rewards WHERE customer_id=$1 AND used_order_id IS NULL ORDER BY created_at LIMIT 1 FOR UPDATE',[session.id])).rows[0];
         let referralId=null,kind='';
         if(referral){referralId=referral.id;kind='first_order';}
@@ -319,6 +321,7 @@ module.exports = async (req, res) => {
         if(discount<=0) throw new Error('Commande invalide.');
         await db.query('UPDATE lineshot_orders SET total_cents=total_cents-$1 WHERE id=$2',[discount,orderId]);
         await db.query('INSERT INTO ls_referral_order_discounts(order_id,customer_id,referral_id,discount_cents) VALUES($1,$2,$3,$4)',[orderId,session.id,referralId,discount]);
+        if(kind==='first_order') await db.query('UPDATE ls_referrals SET discount_order_id=$1 WHERE id=$2 AND discount_order_id IS NULL',[orderId,referralId]);
         if(kind==='referrer_reward') await db.query('UPDATE ls_referral_rewards SET used_order_id=$1,used_at=now() WHERE id=$2',[orderId,reward.id]);
         await db.query('COMMIT');
         return res.json({applied:true,discount_cents:discount,discount_percent:20,kind});
