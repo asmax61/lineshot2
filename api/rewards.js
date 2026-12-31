@@ -37,6 +37,32 @@ function init() {
   CREATE TABLE IF NOT EXISTS ls_reward_events (
     id bigserial PRIMARY KEY, customer_id bigint REFERENCES ls_customers(id),
     delta integer NOT NULL, reason text NOT NULL, created_at timestamptz DEFAULT now()
+  );
+  CREATE TABLE IF NOT EXISTS ls_referrals (
+    id bigserial PRIMARY KEY,
+    referrer_id bigint NOT NULL REFERENCES ls_customers(id) ON DELETE CASCADE,
+    referred_id bigint UNIQUE REFERENCES ls_customers(id) ON DELETE CASCADE,
+    referral_code text UNIQUE NOT NULL,
+    status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','completed','rejected')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    completed_at timestamptz,
+    discount_order_id bigint UNIQUE
+  );
+  CREATE TABLE IF NOT EXISTS ls_referral_rewards (
+    id bigserial PRIMARY KEY,
+    customer_id bigint NOT NULL REFERENCES ls_customers(id) ON DELETE CASCADE,
+    referral_id bigint NOT NULL UNIQUE REFERENCES ls_referrals(id) ON DELETE CASCADE,
+    discount_percent integer NOT NULL DEFAULT 20 CHECK(discount_percent=20),
+    used_order_id bigint UNIQUE,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    used_at timestamptz
+  );
+  CREATE TABLE IF NOT EXISTS ls_referral_order_discounts (
+    order_id bigint PRIMARY KEY REFERENCES lineshot_orders(id) ON DELETE CASCADE,
+    customer_id bigint NOT NULL REFERENCES ls_customers(id) ON DELETE CASCADE,
+    referral_id bigint NOT NULL REFERENCES ls_referrals(id) ON DELETE CASCADE,
+    discount_cents integer NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
   );`).catch(error => { initPromise = null; throw error; });
 }
 
@@ -67,6 +93,27 @@ async function installAwards() {
     $func$`);
     await db.query('DROP TRIGGER IF EXISTS ls_award_confirmed_trigger ON lineshot_orders');
     await db.query('CREATE TRIGGER ls_award_confirmed_trigger AFTER INSERT OR UPDATE OF status,customer_email ON lineshot_orders FOR EACH ROW EXECUTE FUNCTION ls_award_confirmed()');
+    await db.query(`CREATE OR REPLACE FUNCTION ls_complete_referral() RETURNS trigger LANGUAGE plpgsql AS $ref$
+    DECLARE cid bigint; rid bigint; referrer bigint;
+    BEGIN
+      IF lower(trim(coalesce(NEW.status,''))) NOT IN ('confirmée','confirmé','terminée','terminé','payée','payé','paid','completed','confirmed')
+        OR NEW.customer_email IS NULL THEN RETURN NEW; END IF;
+      SELECT id INTO cid FROM ls_customers WHERE email=lower(trim(NEW.customer_email));
+      IF cid IS NULL THEN RETURN NEW; END IF;
+      SELECT id,referrer_id INTO rid,referrer FROM ls_referrals
+        WHERE referred_id=cid AND status='pending' FOR UPDATE;
+      IF rid IS NOT NULL THEN
+        UPDATE ls_referrals SET status='completed',completed_at=now() WHERE id=rid AND status='pending';
+        IF FOUND THEN
+          INSERT INTO ls_referral_rewards(customer_id,referral_id)
+            VALUES(referrer,rid) ON CONFLICT(referral_id) DO NOTHING;
+        END IF;
+      END IF;
+      RETURN NEW;
+    END;
+    $ref$`);
+    await db.query('DROP TRIGGER IF EXISTS ls_complete_referral_trigger ON lineshot_orders');
+    await db.query('CREATE TRIGGER ls_complete_referral_trigger AFTER INSERT OR UPDATE OF status,customer_email ON lineshot_orders FOR EACH ROW EXECUTE FUNCTION ls_complete_referral()');
     await db.query('COMMIT');
   } catch (error) {
     await db.query('ROLLBACK');
@@ -142,7 +189,26 @@ module.exports = async (req, res) => {
       [hash(token)]
     )).rows[0] : null;
 
-    if (action === 'me') return res.json({ customer: session || null });
+    if (action === 'me') {
+      if (!session) return res.json({ customer: null, referral: null });
+      let own = (await pool.query(
+        'SELECT id,referral_code FROM ls_referrals WHERE referrer_id=$1 AND referred_id IS NULL ORDER BY id DESC LIMIT 1',
+        [session.id]
+      )).rows[0];
+      if (!own) {
+        const code = 'LS' + Number(session.id).toString(36).toUpperCase() + crypto.randomBytes(3).toString('hex').toUpperCase();
+        own = (await pool.query(
+          'INSERT INTO ls_referrals(referrer_id,referral_code) VALUES($1,$2) RETURNING id,referral_code',
+          [session.id, code]
+        )).rows[0];
+      }
+      const stats = (await pool.query(`SELECT
+        (SELECT COUNT(*)::int FROM ls_referrals WHERE referrer_id=$1 AND referred_id IS NOT NULL AND status='completed') AS completed,
+        (SELECT COUNT(*)::int FROM ls_referrals WHERE referrer_id=$1 AND referred_id IS NOT NULL AND status='pending') AS pending,
+        (SELECT COUNT(*)::int FROM ls_referral_rewards WHERE customer_id=$1 AND used_order_id IS NULL) AS available_rewards`,
+        [session.id])).rows[0];
+      return res.json({ customer: session, referral: { referral_code: own.referral_code, ...stats } });
+    }
     if (action === 'logout') {
       if (token) await pool.query('DELETE FROM ls_sessions WHERE token=$1', [hash(token)]);
       res.setHeader('Set-Cookie', 'ls_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
@@ -163,6 +229,15 @@ module.exports = async (req, res) => {
             'INSERT INTO ls_customers(email,pass,salt) VALUES($1,$2,$3) RETURNING id,email,points',
             [email, pass, salt]
           )).rows[0];
+          const ownCode = 'LS' + Number(customer.id).toString(36).toUpperCase() + crypto.randomBytes(3).toString('hex').toUpperCase();
+          await pool.query('INSERT INTO ls_referrals(referrer_id,referral_code) VALUES($1,$2)', [customer.id, ownCode]);
+          const referralCode = String(body.referralCode || '').trim().toUpperCase().slice(0,24);
+          if (referralCode) {
+            await pool.query(
+              'UPDATE ls_referrals SET referred_id=$1 WHERE referral_code=$2 AND referred_id IS NULL AND referrer_id<>$1',
+              [customer.id, referralCode]
+            );
+          }
         } catch (error) {
           if (error.code === '23505') return res.status(409).json({ error: 'Compte déjà existant.' });
           throw error;
@@ -188,6 +263,57 @@ module.exports = async (req, res) => {
         catch (mailError) { welcomeEmailSent = false; console.error('Welcome email failed', mailError); }
       }
       return res.json({ customer, welcomeEmailSent });
+    }
+
+    if (action === 'apply_referral_discount') {
+      if (!session) return res.status(401).json({ error: 'Connecte-toi à ton compte pour utiliser le parrainage.' });
+      const orderId = String(body.orderId || '');
+      if (!/^\\d{1,18}$/.test(orderId)) return res.status(400).json({ error: 'Commande invalide.' });
+      const db = await pool.connect();
+      try {
+        await db.query('BEGIN');
+        const order = (await db.query('SELECT * FROM lineshot_orders WHERE id=$1 FOR UPDATE', [orderId])).rows[0];
+        if (!order || String(order.customer_email || '').trim().toLowerCase() !== session.email.toLowerCase() ||
+          !['À confirmer','Commande reçue','En attente de confirmation','En attente','Nouvelle',''].includes(String(order.status || ''))) {
+          throw new Error('Commande non admissible pour le parrainage.');
+        }
+        if (Number(order.total_cents) < 2500) throw new Error('Le parrainage est valide à partir de 25 $ d’achat.');
+        if ((await db.query('SELECT 1 FROM ls_referral_order_discounts WHERE order_id=$1', [orderId])).rowCount)
+          throw new Error('Une réduction de parrainage a déjà été appliquée à cette commande.');
+        const priorOrders = await db.query(
+          'SELECT COUNT(*)::int AS count FROM lineshot_orders WHERE lower(customer_email)=lower($1) AND id<>$2',
+          [session.email, orderId]
+        );
+        const referred = Number(priorOrders.rows[0].count) === 0
+          ? (await db.query("SELECT id FROM ls_referrals WHERE referred_id=$1 AND status='pending' AND discount_order_id IS NULL FOR UPDATE", [session.id])).rows[0]
+          : null;
+        const reward = !referred
+          ? (await db.query("SELECT id,referral_id FROM ls_referral_rewards WHERE customer_id=$1 AND used_order_id IS NULL ORDER BY created_at,id LIMIT 1 FOR UPDATE", [session.id])).rows[0]
+          : null;
+        const referralId = referred ? referred.id : reward ? reward.referral_id : null;
+        if (!referralId) {
+          await db.query('COMMIT');
+          return res.json({ applied: false, reason: 'Aucune réduction de parrainage disponible.' });
+        }
+        const discount = Math.floor(Number(order.total_cents) * 0.20);
+        await db.query('UPDATE lineshot_orders SET total_cents=total_cents-$1 WHERE id=$2', [discount, orderId]);
+        await db.query(
+          'INSERT INTO ls_referral_order_discounts(order_id,customer_id,referral_id,discount_cents) VALUES($1,$2,$3,$4)',
+          [orderId, session.id, referralId, discount]
+        );
+        if (referred) {
+          await db.query('UPDATE ls_referrals SET discount_order_id=$1 WHERE id=$2', [orderId, referralId]);
+        } else {
+          await db.query('UPDATE ls_referral_rewards SET used_order_id=$1,used_at=now() WHERE id=$2', [orderId, reward.id]);
+        }
+        await db.query('COMMIT');
+        return res.json({ applied: true, discount_cents: discount, discount_percent: 20, kind: referred ? 'new_customer' : 'referrer_reward' });
+      } catch (error) {
+        await db.query('ROLLBACK');
+        return res.status(400).json({ error: error.message });
+      } finally {
+        db.release();
+      }
     }
 
     if (action === 'redeem') {
