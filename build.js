@@ -199,23 +199,33 @@ for (const page of ["index", "admin", "information", "tracking"]) {
     member=member.replace("d.addEventListener('click',function(event){if(event.target===d)d.close();});","");
     const layout=`<style>
       *{box-sizing:border-box}
-      html,body{margin:0;min-height:100%;background:#080808;color:#fff;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
-      body{background:radial-gradient(ellipse at top,#242424 0%,#080808 65%);padding:20px 16px 48px}
-      #ls-account-dialog{display:block;position:static;width:min(100%,520px);max-width:none;max-height:none;margin:24px auto;overflow:visible;padding:0;border:1px solid #343434;border-radius:24px;background:#101010;color:#fff;box-shadow:0 20px 60px #0008}
-      #ls-account-dialog .ls-account-head{padding:24px;background:linear-gradient(135deg,#282828,#101010);border-radius:24px 24px 0 0}
+      html{background:#080808;color:#f5f5f5;color-scheme:dark}
+      body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#292929 0%,#080808 60%);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;padding:0 16px 48px}
+      .member-nav{max-width:760px;margin:auto;display:flex;align-items:center;justify-content:space-between;padding:20px 0;border-bottom:1px solid #353535}
+      .member-nav a{color:#fff;text-decoration:none;font-size:14px;font-weight:700}
+      .member-brand{font-size:22px!important;letter-spacing:-1px}
+      .member-intro{max-width:520px;margin:32px auto 0}
+      .member-intro small{font-size:11px;letter-spacing:.22em;color:#aaa;font-weight:700}
+      .member-intro h1{font-size:clamp(32px,8vw,48px);letter-spacing:-.06em;line-height:1.05;margin:10px 0}
+      .member-intro p{color:#aaa;line-height:1.5;margin:0}
+      #ls-account-dialog{display:block;position:static;width:min(100%,520px);max-width:none;max-height:none;margin:24px auto;overflow:visible;padding:0;border:1px solid #383838;border-radius:24px;background:#101010;color:#fff;box-shadow:0 20px 60px #0008}
+      #ls-account-dialog .ls-account-head{padding:22px 24px;background:linear-gradient(135deg,#292929,#101010);border-radius:24px 24px 0 0}
       #ls-account-dialog .ls-account-body{padding:24px}
-      #ls-account-dialog .ls-close{width:auto;height:auto;padding:8px 14px;border-radius:20px;font-size:14px}
-      #ls-account-dialog button{cursor:pointer}
+      #ls-account-dialog .ls-close{display:none}
+      #ls-account-dialog button{cursor:pointer;font-size:15px}
       #ls-account-dialog .ls-primary,#ls-account-dialog .ls-secondary{width:100%;min-height:48px}
       #ls-account-dialog .ls-points-card{background:linear-gradient(135deg,#303030,#111);border:1px solid #444}
-      #ls-account-dialog input{width:100%;font-size:16px}
+      #ls-account-dialog input{width:100%;font-size:16px;min-height:50px}
       #ls-account-dialog .ls-account-note{font-size:14px;line-height:1.5}
       #ls-account-dialog .ls-reward{padding:14px 10px}
       #ls-account-dialog .ls-reward span,#ls-account-dialog .ls-reward em{font-size:11px}
-      @media(max-width:480px){body{padding:10px 10px 28px}#ls-account-dialog{margin:12px auto;border-radius:20px}#ls-account-dialog .ls-account-head,#ls-account-dialog .ls-account-body{padding:18px}}
+      #ls-account-dialog .ls-head-row{margin-bottom:4px}
+      #ls-account-dialog .ls-primary{background:#fff;color:#080808}
+      #ls-account-dialog .ls-secondary{background:#191919;color:#fff;border:1px solid #444}
+      @media(max-width:480px){body{padding:0 12px 28px}.member-intro{margin-top:24px}#ls-account-dialog{margin:18px auto;border-radius:20px}#ls-account-dialog .ls-account-head,#ls-account-dialog .ls-account-body{padding:18px}}
     </style>`;
-    member=member.replace('>×</button>','>Retour</button>');
-    fs.writeFileSync(path.join(out,'account.html'),'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mon compte · LINE$HOT</title>'+layout+'</head><body>'+member+'</body></html>');
+    const nav='<nav class="member-nav"><a class="member-brand" href="/#shop">LINE$HOT</a><a href="/#shop">← Boutique</a></nav><section class="member-intro"><small>MEMBERS CLUB</small><h1>Mon espace</h1><p>Retrouve tes points et tes récompenses LINE$HOT.</p></section>';
+    fs.writeFileSync(path.join(out,'account.html'),'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mon compte · LINE$HOT</title>'+layout+'</head><body>'+nav+member+'</body></html>');
     const link=`<style id="ls-member-nav-style">
       #ls-account-bar{display:flex;justify-content:flex-end;align-items:center;position:static!important;inset:auto!important;transform:none!important;width:100%;padding:10px 16px;background:#080808;border-bottom:1px solid #292929;box-sizing:border-box}
       #ls-account-bar a{display:inline-flex;align-items:center;justify-content:center;gap:8px;position:static!important;inset:auto!important;transform:none!important;background:#fff;color:#111;padding:10px 16px;border-radius:999px;text-decoration:none;font-weight:750;font-size:14px;min-height:42px}
