@@ -101,6 +101,10 @@ module.exports = async (req, res) => {
       }
       return res.status(400).json({ error: "Action administrateur inconnue." });
     }
+    if (action === "reviews_list") {
+      const r = await pool.query("SELECT r.id,r.rating,r.comment,r.photo_data,r.created_at,c.email FROM ls_reviews r JOIN ls_customers c ON c.id=r.customer_id WHERE r.status='approved' ORDER BY r.created_at DESC LIMIT 100");
+      return res.json({ reviews: r.rows });
+    }
     const me = await customer(req);
     if (action === "catalog") {
       const r = await pool.query("SELECT id,name,price_cents,stock,image,active FROM lineshot_products WHERE active=true ORDER BY name");
@@ -133,10 +137,6 @@ module.exports = async (req, res) => {
         await pool.query("INSERT INTO ls_restock_subscriptions(customer_id,product_id) VALUES($1,$2) ON CONFLICT(customer_id,product_id) DO UPDATE SET notified_at=NULL", [me.id,productId]);
       }
       return res.json({ subscribed: !r.rowCount });
-    }
-    if (action === "reviews_list") {
-      const r = await pool.query("SELECT r.id,r.rating,r.comment,r.photo_data,r.created_at,c.email FROM ls_reviews r JOIN ls_customers c ON c.id=r.customer_id WHERE r.status='approved' ORDER BY r.created_at DESC LIMIT 100");
-      return res.json({ reviews: r.rows });
     }
     if (action === "review_submit") {
       const orderId = String(body.orderId || "");
