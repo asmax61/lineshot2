@@ -246,6 +246,44 @@ for (const page of ["index", "admin", "information", "tracking"]) {
       #ls-account-bar a{display:inline-flex;align-items:center;justify-content:center;gap:8px;position:static!important;inset:auto!important;transform:none!important;background:#fff;color:#111;padding:10px 16px;border-radius:999px;text-decoration:none;font-weight:750;font-size:14px;min-height:42px}
     </style><div id="ls-account-bar"><a href="/account.html" aria-label="Ouvrir mon compte et mes points"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg> Mon compte · Points</a></div><script>(function(){const bar=document.getElementById("ls-account-bar"),header=document.querySelector("header");if(bar&&header)header.insertAdjacentElement("afterend",bar);})();</script>`;
     html=html.replace("</body>",link+"</body>");
+
+    const storeMenu = `
+      <style id="ls-store-menu-style">
+        #ls-store-menu-button{position:fixed;top:14px;left:14px;z-index:10001;width:44px;height:44px;border:1px solid #444;border-radius:13px;background:#111;color:#fff;font-size:23px;line-height:1;box-shadow:0 5px 22px #0008;cursor:pointer}
+        #ls-store-menu{position:fixed;inset:0;z-index:10000;visibility:hidden;pointer-events:none}
+        #ls-store-menu.is-open{visibility:visible;pointer-events:auto}
+        #ls-store-menu .ls-store-backdrop{position:absolute;inset:0;background:#000b;opacity:0;transition:opacity .2s}
+        #ls-store-menu.is-open .ls-store-backdrop{opacity:1}
+        #ls-store-menu .ls-store-panel{position:absolute;inset:0 auto 0 0;width:min(86vw,340px);padding:24px 20px;background:#101010;border-right:1px solid #383838;transform:translateX(-102%);transition:transform .23s;box-shadow:20px 0 60px #0008;overflow:auto}
+        #ls-store-menu.is-open .ls-store-panel{transform:translateX(0)}
+        #ls-store-menu .ls-store-head{display:flex;justify-content:space-between;align-items:center;padding-bottom:20px;border-bottom:1px solid #333;margin-bottom:12px;color:#fff;font-weight:850}
+        #ls-store-menu .ls-store-close{width:36px;height:36px;border:1px solid #444;border-radius:50%;background:#1b1b1b;color:#fff;font-size:22px}
+        #ls-store-menu a{display:flex;justify-content:space-between;gap:10px;padding:14px 8px;border-bottom:1px solid #292929;color:#f5f5f5;text-decoration:none;font-size:14px;font-weight:700}
+        body.ls-store-menu-open{overflow:hidden}
+        @media(max-width:480px){#ls-store-menu-button{top:10px;left:10px;width:42px;height:42px}}
+      </style>
+      <button id="ls-store-menu-button" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="ls-store-menu">☰</button>
+      <div id="ls-store-menu" aria-hidden="true">
+        <div class="ls-store-backdrop" data-ls-menu-close></div>
+        <aside class="ls-store-panel" role="dialog" aria-modal="true" aria-label="Menu LINE$HOT">
+          <div class="ls-store-head"><span>MENU LINE$HOT</span><button class="ls-store-close" type="button" data-ls-menu-close aria-label="Fermer">×</button></div>
+          <a href="#shop">Boutique</a><a href="/tracking.html">Suivre ma commande</a><a href="/information.html">FAQ &amp; informations</a>
+          <a href="/account.html">Mon compte &amp; fidélité</a><a href="/member-features.html#favorites">Mes favoris</a>
+          <a href="/member-features.html#alerts">Alertes de stock</a><a href="/member-features.html#reviews">Laisser un avis</a>
+          <a href="/member-features.html#referrals">Parrainage</a><a href="mailto:zakoshopbuissnes@gmail.com">Contacter le support</a>
+        </aside>
+      </div>
+      <script id="ls-store-menu-script">(function(){
+        const button=document.getElementById('ls-store-menu-button'),drawer=document.getElementById('ls-store-menu');
+        if(!button||!drawer)return;
+        function close(){drawer.classList.remove('is-open');drawer.setAttribute('aria-hidden','true');button.setAttribute('aria-expanded','false');document.body.classList.remove('ls-store-menu-open');}
+        function open(){drawer.classList.add('is-open');drawer.setAttribute('aria-hidden','false');button.setAttribute('aria-expanded','true');document.body.classList.add('ls-store-menu-open');}
+        button.addEventListener('click',()=>drawer.classList.contains('is-open')?close():open());
+        drawer.querySelectorAll('[data-ls-menu-close],a').forEach(el=>el.addEventListener('click',close));
+        document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
+        const ref=new URLSearchParams(location.search).get('ref');if(ref)try{sessionStorage.setItem('ls_referral_code',ref.toUpperCase());}catch(e){}
+      })();</script>`;
+    html=html.replace("</body>",storeMenu+"</body>");
   }
   if (page === "index") {
     const support = `
