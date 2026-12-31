@@ -105,9 +105,11 @@ module.exports = async (req, res) => {
       const productId = String(body.productId || "").slice(0,100);
       const product = (await pool.query("SELECT id,stock,active FROM lineshot_products WHERE id=$1", [productId])).rows[0];
       if (!product || !product.active) return res.status(404).json({ error: "Produit introuvable." });
-      if (Number(product.stock) > 0) return res.status(409).json({ error: "Ce produit est déjà disponible." });
       const r = await pool.query("DELETE FROM ls_restock_subscriptions WHERE customer_id=$1 AND product_id=$2 RETURNING id", [me.id,productId]);
-      if (!r.rowCount) await pool.query("INSERT INTO ls_restock_subscriptions(customer_id,product_id) VALUES($1,$2) ON CONFLICT(customer_id,product_id) DO UPDATE SET notified_at=NULL", [me.id,productId]);
+      if (!r.rowCount) {
+        if (Number(product.stock) > 0) return res.status(409).json({ error: "Ce produit est déjà disponible." });
+        await pool.query("INSERT INTO ls_restock_subscriptions(customer_id,product_id) VALUES($1,$2) ON CONFLICT(customer_id,product_id) DO UPDATE SET notified_at=NULL", [me.id,productId]);
+      }
       return res.json({ subscribed: !r.rowCount });
     }
     if (action === "reviews_list") {
