@@ -57,13 +57,15 @@ module.exports = async (req, res) => {
       if (!sameSecret(process.env.ADMIN_PASSWORD, body.adminPassword))
         return res.status(403).json({ error: "Code administrateur invalide." });
       if (action === "admin_dashboard") {
-        const [orders, members, reviews, products] = await Promise.all([
+        const [orders, members, reviews, products, referrals, referralRewards] = await Promise.all([
           pool.query(`SELECT COUNT(*)::int AS total, COUNT(*) FILTER(WHERE lower(status) IN ('terminée','terminé','payée','payé','paid','completed'))::int AS completed, COALESCE(SUM(total_cents) FILTER(WHERE lower(status) IN ('terminée','terminé','payée','payé','paid','completed')),0)::bigint AS sales_cents FROM lineshot_orders`),
           pool.query("SELECT COUNT(*)::int AS total FROM ls_customers"),
           pool.query("SELECT COUNT(*) FILTER(WHERE status='pending')::int AS pending, COUNT(*) FILTER(WHERE status='approved')::int AS approved FROM ls_reviews"),
-          pool.query("SELECT COUNT(*) FILTER(WHERE active=true)::int AS active, COALESCE(SUM(stock),0)::int AS units FROM lineshot_products")
+          pool.query("SELECT COUNT(*) FILTER(WHERE active=true)::int AS active, COALESCE(SUM(stock),0)::int AS units FROM lineshot_products"),
+          pool.query("SELECT COUNT(*) FILTER(WHERE status='completed')::int AS completed, COUNT(*) FILTER(WHERE status='pending' AND referred_id IS NOT NULL)::int AS pending FROM ls_referrals"),
+          pool.query("SELECT COUNT(*) FILTER(WHERE used_order_id IS NULL)::int AS available, COUNT(*) FILTER(WHERE used_order_id IS NOT NULL)::int AS used FROM ls_referral_rewards")
         ]);
-        return res.json({ orders: orders.rows[0], members: members.rows[0], reviews: reviews.rows[0], products: products.rows[0] });
+        return res.json({ orders: orders.rows[0], members: members.rows[0], reviews: reviews.rows[0], products: products.rows[0], referrals: referrals.rows[0], referralRewards: referralRewards.rows[0] });
       }
       if (action === "admin_reviews") {
         const r = await pool.query("SELECT r.id,r.order_id,r.rating,r.comment,r.photo_data,r.status,r.created_at,c.email FROM ls_reviews r JOIN ls_customers c ON c.id=r.customer_id ORDER BY r.created_at DESC LIMIT 200");
