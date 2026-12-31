@@ -89,23 +89,6 @@ async function installAwards() {
       END IF;
       RETURN NEW;
     END;
-    $func$`);
-    await db.query(`CREATE OR REPLACE FUNCTION ls_complete_referral() RETURNS trigger LANGUAGE plpgsql AS $func$
-    DECLARE cid bigint; rid bigint; referrer bigint;
-    BEGIN
-      IF lower(trim(coalesce(NEW.status,''))) NOT IN ('confirmée','confirmé','terminée','terminé','payée','payé','paid','completed','confirmed')
-        OR NEW.customer_email IS NULL THEN RETURN NEW; END IF;
-      SELECT id INTO cid FROM ls_customers WHERE email=lower(trim(NEW.customer_email));
-      IF cid IS NULL THEN RETURN NEW; END IF;
-      SELECT id,referrer_id INTO rid,referrer FROM ls_referrals WHERE referred_id=cid AND status='pending' FOR UPDATE;
-      IF rid IS NOT NULL THEN
-        UPDATE ls_referrals SET status='completed',completed_at=now() WHERE id=rid AND status='pending';
-        IF FOUND THEN
-          INSERT INTO ls_referral_rewards(customer_id,referral_id) VALUES(referrer,rid) ON CONFLICT(referral_id) DO NOTHING;
-        END IF;
-      END IF;
-      RETURN NEW;
-    END;
     $funcconst { Pool } = require('pg');
 const nodemailer = require('nodemailer');
 const crypto = require('node:crypto');
@@ -197,7 +180,111 @@ async function installAwards() {
       END IF;
       RETURN NEW;
     END;
-    $func$`);
+);
+    await db.query(`CREATE OR REPLACE FUNCTION ls_complete_referral() RETURNS trigger LANGUAGE plpgsql AS $f$
+DECLARE cid bigint; rid bigint; referrer bigint;
+BEGIN
+ IF lower(trim(coalesce(NEW.status,''))) NOT IN ('confirmée','confirmé','terminée','terminé','payée','payé','paid','completed','confirmed') OR NEW.customer_email IS NULL THEN RETURN NEW; END IF;
+ SELECT id INTO cid FROM ls_customers WHERE email=lower(trim(NEW.customer_email));
+ IF cid IS NULL THEN RETURN NEW; END IF;
+ SELECT id,referrer_id INTO rid,referrer FROM ls_referrals WHERE referred_id=cid AND status='pending' FOR UPDATE;
+ IF rid IS NOT NULL THEN
+  UPDATE ls_referrals SET status='completed',completed_at=now() WHERE id=rid AND status='pending';
+  IF FOUND THEN INSERT INTO ls_referral_rewards(customer_id,referral_id) VALUES(referrer,rid) ON CONFLICT(referral_id) DO NOTHING; END IF;
+ END IF;
+ RETURN NEW;
+END;
+$fconst { Pool } = require('pg');
+const nodemailer = require('nodemailer');
+const crypto = require('node:crypto');
+const { promisify } = require('node:util');
+const scrypt = promisify(crypto.scrypt);
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+const hash = value => crypto.createHash('sha256').update(value).digest('hex');
+
+async function sendWelcome(email, points) {
+  const user = String(process.env.GMAIL_USER || '').trim();
+  const pass = String(process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
+  if (!user || !pass) throw new Error('Service courriel non configuré');
+  const transporter = nodemailer.createTransport({
+    host: 'smtp.gmail.com', port: 465, secure: true, auth: { user, pass }
+  });
+  await transporter.sendMail({
+    from: { name: 'LINE$HOT', address: user },
+    to: email,
+    subject: 'Bienvenue au Club LINE$HOT 🎉',
+    text: 'Bienvenue au Club LINE$HOT ! Ton compte est créé et tu reçois ' + points + ' points de bienvenue. Connecte-toi sur https://lineshot-shop-v2.vercel.app/ pour consulter tes points et tes récompenses.',
+    html: '<!doctype html><html lang="fr"><body style="font-family:Arial,sans-serif;color:#111"><h1>LINE$HOT</h1><h2>Bienvenue au Club LINE$HOT</h2><p>Ton compte est créé avec succès.</p><p>Nous t’offrons <b>' + points + ' points</b> de bienvenue.</p><p><a href="https://lineshot-shop-v2.vercel.app/">Consulter mon compte</a></p></body></html>'
+  });
+}
+
+let initPromise;
+function init() {
+  return initPromise ||= pool.query(`CREATE TABLE IF NOT EXISTS ls_customers (
+    id bigserial PRIMARY KEY, email text UNIQUE NOT NULL, pass text NOT NULL,
+    salt text NOT NULL, points integer NOT NULL DEFAULT 50, created_at timestamptz DEFAULT now()
+  );
+  CREATE TABLE IF NOT EXISTS ls_sessions (
+    token text PRIMARY KEY, customer_id bigint REFERENCES ls_customers(id), expires timestamptz NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS ls_reward_redemptions (
+    order_id bigint PRIMARY KEY, customer_id bigint REFERENCES ls_customers(id), points integer NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS ls_reward_events (
+    id bigserial PRIMARY KEY, customer_id bigint REFERENCES ls_customers(id),
+    delta integer NOT NULL, reason text NOT NULL, created_at timestamptz DEFAULT now()
+  );
+  CREATE TABLE IF NOT EXISTS ls_referrals (
+    id bigserial PRIMARY KEY,
+    referrer_id bigint NOT NULL REFERENCES ls_customers(id) ON DELETE CASCADE,
+    referred_id bigint UNIQUE REFERENCES ls_customers(id) ON DELETE CASCADE,
+    referral_code text UNIQUE NOT NULL,
+    status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','completed','rejected')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    completed_at timestamptz
+  );
+  CREATE TABLE IF NOT EXISTS ls_referral_rewards (
+    id bigserial PRIMARY KEY,
+    customer_id bigint NOT NULL REFERENCES ls_customers(id) ON DELETE CASCADE,
+    referral_id bigint NOT NULL UNIQUE REFERENCES ls_referrals(id) ON DELETE CASCADE,
+    discount_percent integer NOT NULL DEFAULT 20 CHECK(discount_percent=20),
+    used_order_id bigint UNIQUE,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    used_at timestamptz
+  );
+  CREATE TABLE IF NOT EXISTS ls_referral_order_discounts (
+    order_id bigint PRIMARY KEY REFERENCES lineshot_orders(id) ON DELETE CASCADE,
+    customer_id bigint NOT NULL REFERENCES ls_customers(id),
+    referral_id bigint NOT NULL REFERENCES ls_referrals(id),
+    discount_cents integer NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );`).catch(error => { initPromise = null; throw error; });
+}
+
+let awardsPromise;
+async function installAwards() {
+  const db = await pool.connect();
+  try {
+    await db.query('BEGIN');
+    await db.query('SELECT pg_advisory_xact_lock(724190326)');
+    await db.query('CREATE TABLE IF NOT EXISTS ls_reward_awards (order_id bigint PRIMARY KEY, customer_id bigint REFERENCES ls_customers(id), points integer NOT NULL)');
+    await db.query(`CREATE OR REPLACE FUNCTION ls_award_confirmed() RETURNS trigger LANGUAGE plpgsql AS $func$
+    DECLARE cid bigint; pts integer;
+    BEGIN
+      IF lower(trim(coalesce(NEW.status,''))) NOT IN ('confirmée','confirmé','terminée','terminé','payée','payé','paid','completed','confirmed')
+        OR NEW.customer_email IS NULL THEN RETURN NEW; END IF;
+      SELECT id INTO cid FROM ls_customers WHERE email=lower(trim(NEW.customer_email));
+      IF cid IS NULL THEN RETURN NEW; END IF;
+      pts := greatest(0, floor(NEW.total_cents::numeric / 10)::integer);
+      INSERT INTO ls_reward_awards(order_id,customer_id,points)
+        VALUES(NEW.id,cid,pts) ON CONFLICT DO NOTHING;
+      IF FOUND THEN
+        UPDATE ls_customers SET points=points+pts WHERE id=cid;
+        INSERT INTO ls_reward_events(customer_id,delta,reason)
+          VALUES(cid,pts,'Commande confirmée #' || NEW.id);
+      END IF;
+      RETURN NEW;
+    END;
 );
     await db.query('DROP TRIGGER IF EXISTS ls_award_confirmed_trigger ON lineshot_orders');
     await db.query('CREATE TRIGGER ls_award_confirmed_trigger AFTER INSERT OR UPDATE OF status,customer_email ON lineshot_orders FOR EACH ROW EXECUTE FUNCTION ls_award_confirmed()');
