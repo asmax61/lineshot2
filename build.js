@@ -504,7 +504,7 @@ async function main() {
     "logo-lineshot.png"
   );
   await download(
-    "/watch-drop-002.webp",
+    "https://lineshot-shop-v2-8feg3et22-monoziyadi-3092s-projects.vercel.app/watch-drop-002.webp",
     "watch-drop-002.webp"
   );
   console.log("LINE$HOT build ready:", fs.readdirSync(out).join(", "));
