@@ -312,7 +312,7 @@ for (const page of ["index", "admin", "information", "tracking"]) {
     // LS5 uses the existing $5 promotion and its server-side rules.
     const promoPayload = "body:JSON.stringify({action,...data})";
     if (!html.includes(promoPayload)) throw new Error("Validation promo introuvable.");
-    html = html.replace(promoPayload, "body:JSON.stringify({action,...data,code:String(data.code||'').toUpperCase()==='LS5'?'NOEL5':data.code})");
+    html = html.replace(promoPayload, "body:JSON.stringify({action,...data,code:String(data.code||'').toUpperCase()==='LS5'?'NOEL5':data.code,referralCode:(new URLSearchParams(location.search).get('ref')||sessionStorage.getItem('ls_referral_code')||'').toUpperCase()})");
     const oldField = '<label>Instagram ou numéro<input class="field" name="contact" required maxlength="120" placeholder="@instagram ou 514..."></label>';
     const newField = oldField + '<label>Adresse e-mail<input class="field" type="email" name="email" required maxlength="254" placeholder="ton@email.com" autocomplete="email"></label>';
     if (!html.includes(oldField)) throw new Error("Champ de contact introuvable; formulaire non modifié.");
@@ -338,7 +338,13 @@ for (const page of ["index", "admin", "information", "tracking"]) {
     </script>`;
     html=html.replace('<form id="orderForm">','<form id="orderForm">'+rewardUI);
     const rewardMarker="cart={};promoApplied=false;promoDiscount=0;";
-    const rewardApply=`const rewardPoints=Number(document.getElementById('ls-reward-select')?.value||0);
+    const rewardApply=`try{
+  const referralResponse=await fetch('/api/rewards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'apply_referral_discount',orderId:result.orderId,name:f.get('name'),contact:f.get('contact')})});
+  const referralResult=await referralResponse.json();
+  if(referralResponse.ok && referralResult.applied){finalTotal=Math.max(0,finalTotal-Number(referralResult.discount_cents||0));toast('Réduction parrainage de 20 % appliquée !');}
+  else if(!referralResponse.ok) console.warn('Réduction parrainage',referralResult.error);
+}catch(referralError){console.warn('Réduction parrainage indisponible',referralError);}
+const rewardPoints=Number(document.getElementById('ls-reward-select')?.value||0);
 if(rewardPoints){
   try{
     const rr=await fetch('/api/rewards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'redeem',orderId:result.orderId,points:rewardPoints,name:f.get('name'),contact:f.get('contact')})});
