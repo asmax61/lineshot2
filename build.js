@@ -197,9 +197,29 @@ for (const page of ["index", "admin", "information", "tracking"]) {
       `+member.slice(end);
     member=member.replace("document.getElementById('ls-account-close').addEventListener('click',function(){if(typeof d.close==='function')d.close();else d.removeAttribute('open');});","document.getElementById('ls-account-close').addEventListener('click',function(){location.href='/#shop';});");
     member=member.replace("d.addEventListener('click',function(event){if(event.target===d)d.close();});","");
-    const layout='<style>html,body{margin:0;background:#080808;color:#fff;font-family:Arial,sans-serif;min-height:100vh}#ls-account-dialog{box-sizing:border-box;width:min(94%,480px);max-height:none;margin:32px auto;overflow:visible}#ls-account-dialog .ls-close{width:36px;height:36px}#ls-account-dialog button{width:auto}#ls-account-dialog .ls-primary,#ls-account-dialog .ls-secondary{width:100%}</style>';
-    fs.writeFileSync(path.join(out,'account.html'),'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mon compte · LINE$HOT</title></head><body>'+member+layout+'</body></html>');
-    const link='<div id="ls-account-bar" style="display:flex;justify-content:center;padding:10px 12px;background:#080808;border-bottom:1px solid #292929"><a href="/account.html" style="display:inline-flex;align-items:center;justify-content:center;background:white;color:#111;padding:10px 16px;border-radius:30px;text-decoration:none;font-weight:700;font-size:14px">Mon compte · Points</a></div><script>(function(){const bar=document.getElementById("ls-account-bar"),header=document.querySelector("header");if(bar&&header)header.insertAdjacentElement("afterend",bar);})();</script>';
+    const layout=`<style>
+      *{box-sizing:border-box}
+      html,body{margin:0;min-height:100%;background:#080808;color:#fff;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+      body{background:radial-gradient(ellipse at top,#242424 0%,#080808 65%);padding:20px 16px 48px}
+      #ls-account-dialog{display:block;position:static;width:min(100%,520px);max-width:none;max-height:none;margin:24px auto;overflow:visible;padding:0;border:1px solid #343434;border-radius:24px;background:#101010;color:#fff;box-shadow:0 20px 60px #0008}
+      #ls-account-dialog .ls-account-head{padding:24px;background:linear-gradient(135deg,#282828,#101010);border-radius:24px 24px 0 0}
+      #ls-account-dialog .ls-account-body{padding:24px}
+      #ls-account-dialog .ls-close{width:auto;height:auto;padding:8px 14px;border-radius:20px;font-size:14px}
+      #ls-account-dialog button{cursor:pointer}
+      #ls-account-dialog .ls-primary,#ls-account-dialog .ls-secondary{width:100%;min-height:48px}
+      #ls-account-dialog .ls-points-card{background:linear-gradient(135deg,#303030,#111);border:1px solid #444}
+      #ls-account-dialog input{width:100%;font-size:16px}
+      #ls-account-dialog .ls-account-note{font-size:14px;line-height:1.5}
+      #ls-account-dialog .ls-reward{padding:14px 10px}
+      #ls-account-dialog .ls-reward span,#ls-account-dialog .ls-reward em{font-size:11px}
+      @media(max-width:480px){body{padding:10px 10px 28px}#ls-account-dialog{margin:12px auto;border-radius:20px}#ls-account-dialog .ls-account-head,#ls-account-dialog .ls-account-body{padding:18px}}
+    </style>`;
+    member=member.replace('>×</button>','>Retour</button>');
+    fs.writeFileSync(path.join(out,'account.html'),'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mon compte · LINE$HOT</title>'+layout+'</head><body>'+member+'</body></html>');
+    const link=`<style id="ls-member-nav-style">
+      #ls-account-bar{display:flex;justify-content:flex-end;align-items:center;position:static!important;inset:auto!important;transform:none!important;width:100%;padding:10px 16px;background:#080808;border-bottom:1px solid #292929;box-sizing:border-box}
+      #ls-account-bar a{display:inline-flex;align-items:center;justify-content:center;gap:8px;position:static!important;inset:auto!important;transform:none!important;background:#fff;color:#111;padding:10px 16px;border-radius:999px;text-decoration:none;font-weight:750;font-size:14px;min-height:42px}
+    </style><div id="ls-account-bar"><a href="/account.html" aria-label="Ouvrir mon compte et mes points"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg> Mon compte · Points</a></div><script>(function(){const bar=document.getElementById("ls-account-bar"),header=document.querySelector("header");if(bar&&header)header.insertAdjacentElement("afterend",bar);})();</script>`;
     html=html.replace("</body>",link+"</body>");
   }
   if (page === "index") {
