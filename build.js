@@ -82,8 +82,8 @@ for (const page of ["index", "admin", "information", "tracking"]) {
   if (page === "index") {
     const account = `
     <style id="ls-account-premium">
-      #ls-account-btn{position:fixed;top:16px;right:74px;z-index:9998;background:#fff;color:#111;border:1px solid #aaa;padding:10px 14px;border-radius:30px;font-weight:750;white-space:nowrap;cursor:pointer;box-shadow:0 4px 18px #0005}
-      @media(max-width:480px){#ls-account-btn{top:12px;right:68px;padding:9px 11px;font-size:12px}}
+      #ls-account-btn{position:static!important;inset:auto!important;transform:none!important;display:inline-flex!important;align-items:center;justify-content:center;width:auto!important;min-width:0!important;min-height:38px;margin:0;z-index:auto;background:#fff;color:#111;border:1px solid #aaa;padding:10px 14px;border-radius:30px;font-weight:750;white-space:nowrap;cursor:pointer;box-shadow:0 4px 18px #0005}
+      @media(max-width:480px){#ls-account-btn{padding:9px 11px;font-size:12px}}
       #ls-account-dialog{width:min(94vw,480px);max-width:480px;max-height:88vh;overflow:auto;padding:0;border:1px solid #363636;border-radius:24px;background:#090909;color:#f7f7f7;box-shadow:0 24px 90px #000b}
       #ls-account-dialog::backdrop{background:rgba(0,0,0,.78);backdrop-filter:blur(7px)}
       #ls-account-dialog *{box-sizing:border-box}
@@ -118,7 +118,7 @@ for (const page of ["index", "admin", "information", "tracking"]) {
       @media(max-width:390px){#ls-account-dialog .ls-account-body{padding:16px}#ls-account-dialog .ls-account-head{padding:19px 16px 15px}#ls-account-dialog .ls-rewards-grid{gap:6px}#ls-account-dialog .ls-reward{padding:10px 7px}#ls-account-dialog .ls-reward strong{font-size:16px}}
       @media(prefers-reduced-motion:reduce){#ls-account-dialog .ls-progress-fill{transition:none}}
     </style>
-    <button id="ls-account-btn" type="button" aria-haspopup="dialog">Mon compte · Points</button>
+    <div id="ls-account-bar" style="display:flex;justify-content:center;align-items:center;gap:8px;padding:10px 12px;background:#080808;border-bottom:1px solid #292929"><button id="ls-account-btn" type="button" aria-haspopup="dialog" aria-controls="ls-account-dialog">Mon compte · Points</button></div>
     <dialog id="ls-account-dialog" aria-labelledby="ls-account-title">
       <div class="ls-account-head"><div class="ls-head-row"><span class="ls-eyebrow">LINE$HOT MEMBERS CLUB</span><button class="ls-close" id="ls-account-close" type="button" aria-label="Fermer">×</button></div><h2 id="ls-account-title">Ton espace membre</h2></div>
       <div class="ls-account-body"><div id="ls-account-content"></div><p id="ls-account-msg" role="status" aria-live="polite"></p></div>
@@ -177,8 +177,8 @@ for (const page of ["index", "admin", "information", "tracking"]) {
           c.append(intro,form);
         }
       }
-      openBtn.addEventListener('click',async function(){if(!d.open)d.showModal();c.textContent='Chargement du compte…';msg.textContent='';try{show((await api('me')).customer);}catch(error){c.textContent='Impossible de charger le compte.';msg.textContent=error.message;}});
-      document.getElementById('ls-account-close').addEventListener('click',function(){d.close();});
+      openBtn.addEventListener('click',async function(event){event.preventDefault();event.stopPropagation();if(!d.open){try{d.showModal();}catch(e){d.setAttribute('open','');d.style.position='fixed';d.style.inset='0';d.style.margin='auto';d.style.zIndex='2147483647';}}c.textContent='Chargement du compte…';msg.textContent='';try{show((await api('me')).customer);}catch(error){c.textContent='Impossible de charger le compte.';msg.textContent=error.message;}});
+      document.getElementById('ls-account-close').addEventListener('click',function(){if(typeof d.close==='function')d.close();else d.removeAttribute('open');});
       d.addEventListener('click',function(event){if(event.target===d)d.close();});
     })();
     </script>`;
