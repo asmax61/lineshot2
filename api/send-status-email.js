@@ -1,4 +1,6 @@
 const {Pool}=require("pg");
+const crypto=require("node:crypto");
+const safeEqual=(a,b)=>{const x=Buffer.from(String(a||"")),y=Buffer.from(String(b||""));return x.length>0&&x.length===y.length&&crypto.timingSafeEqual(x,y)};
 const nodemailer=require("nodemailer");
 const pool=new Pool({connectionString:process.env.DATABASE_URL,max:2,connectionTimeoutMillis:8000});
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -15,6 +17,8 @@ const messages={
 module.exports=async(req,res)=>{
 res.setHeader("Cache-Control","no-store");
 if(req.method!=="POST")return res.status(405).json({error:"Méthode non autorisée"});
+const adminPassword=String(process.env.ADMIN_PASSWORD||"");
+if(!adminPassword||!safeEqual(req.body?.password,adminPassword))return res.status(401).json({error:"Accès refusé"});
 if(!process.env.DATABASE_URL)return res.status(503).json({error:"Base de données non configurée"});
 const orderId=Number(req.body?.orderId),requested=String(req.body?.status||"");
 if(!Number.isSafeInteger(orderId)||orderId<=0||!messages[requested])return res.status(400).json({error:"Commande ou statut invalide"});
