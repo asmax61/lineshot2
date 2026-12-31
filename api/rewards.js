@@ -296,9 +296,11 @@ module.exports = async (req, res) => {
       try{
         await db.query('BEGIN');
         const order=(await db.query('SELECT * FROM lineshot_orders WHERE id=$1 FOR UPDATE',[orderId])).rows[0];
-        if(!order || String(order.customer_email||'').toLowerCase()!==session.email ||
+        if(!order || (String(order.customer_email||'').toLowerCase()!==session.email &&
+          !( !order.customer_email && order.customer_name===String(body.name||'') && order.contact===String(body.contact||''))) ||
           !['À confirmer','Commande reçue','En attente de confirmation','En attente','Nouvelle',''].includes(String(order.status||'')))
           throw new Error('Commande non admissible.');
+        if(!order.customer_email) await db.query('UPDATE lineshot_orders SET customer_email=$1 WHERE id=$2',[session.email,orderId]);
         const prior=await db.query('SELECT 1 FROM ls_referral_order_discounts WHERE order_id=$1',[orderId]);
         if(prior.rowCount) throw new Error('Réduction déjà appliquée.');
         const referral=(await db.query(`SELECT r.id,r.status FROM ls_referrals r WHERE r.referred_id=$1 AND r.status='pending'`,[session.id])).rows[0];
@@ -344,7 +346,7 @@ module.exports = async (req, res) => {
             const ownCode = 'LS' + customer.id.toString(36).toUpperCase() + crypto.randomBytes(3).toString('hex').toUpperCase();
             await db.query('INSERT INTO ls_referrals(referrer_id,referral_code) VALUES($1,$2)',[customer.id,ownCode]);
             if (referralCode) {
-              const ref = (await db.query('SELECT id,referrer_id FROM ls_referrals WHERE referral_code=$1 AND status='pending'',[referralCode])).rows[0];
+              const ref = (await db.query("SELECT id,referrer_id FROM ls_referrals WHERE referral_code=$1 AND status='pending'",[referralCode])).rows[0];
               if (ref && Number(ref.referrer_id)!==Number(customer.id))
                 await db.query('UPDATE ls_referrals SET referred_id=$1 WHERE id=$2 AND referred_id IS NULL',[customer.id,ref.id]);
             }
