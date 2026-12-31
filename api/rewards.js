@@ -281,6 +281,11 @@ module.exports = async (req, res) => {
 
     if (action === 'me') {
       if (!session) return res.json({ customer: null });
+      const ownReferral = await pool.query("SELECT id FROM ls_referrals WHERE referrer_id=$1 AND referred_id IS NULL LIMIT 1",[session.id]);
+      if (!ownReferral.rowCount) {
+        const ownCode='LS'+Number(session.id).toString(36).toUpperCase()+crypto.randomBytes(3).toString('hex').toUpperCase();
+        await pool.query('INSERT INTO ls_referrals(referrer_id,referral_code) VALUES($1,$2) ON CONFLICT DO NOTHING',[session.id,ownCode]);
+      }
       const referral = await pool.query(`SELECT r.referral_code,
         (SELECT COUNT(*)::int FROM ls_referrals x WHERE x.referrer_id=$1 AND x.status='completed') AS completed,
         (SELECT COUNT(*)::int FROM ls_referrals x WHERE x.referrer_id=$1 AND x.status='pending' AND x.referred_id IS NOT NULL) AS pending,
