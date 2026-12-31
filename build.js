@@ -9,6 +9,11 @@ fs.mkdirSync(out, { recursive: true });
 for (const page of ["index", "admin", "information", "tracking"]) {
   const packed = fs.readFileSync(path.join(root, page + ".html.gz"));
   let html = zlib.gunzipSync(packed).toString("utf8");
+  const legacyApiBase = "https://lineshot-shop-v2-8feg3et22-monoziyadi-3092s-projects.vercel.app";
+  html = html.replaceAll(legacyApiBase, "");
+  if (page === "admin") {
+    html = html.replace(" · Contact : '+esc(o.contact)+' · Paiement : '+esc(o.payment)", " · Contact : '+esc(o.contact)+' · E-mail : '+esc(o.customer_email||'—')+' · Paiement : '+esc(o.payment)");
+  }
 
 
   if (page !== "tracking") {
