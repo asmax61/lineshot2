@@ -183,7 +183,24 @@ for (const page of ["index", "admin", "information", "tracking"]) {
       d.addEventListener('click',function(event){if(event.target===d)d.close();});
     })();
     </script>`;
-    html=html.replace("</body>",account+"</body>");
+    // Dedicated account page, no modal on the storefront.
+    const barStart=account.indexOf('<div id="ls-account-bar"');
+    const barEnd=account.indexOf('</div>',barStart)+6;
+    let member=account.slice(0,barStart)+account.slice(barEnd);
+    member=member.replace('<dialog id="ls-account-dialog"','<main id="ls-account-dialog"').replace('</dialog>','</main>');
+    member=member.replace("const bar=document.getElementById('ls-account-bar');const header=document.querySelector('header');if(header&&bar)header.insertAdjacentElement('afterend',bar);","");
+    member=member.replace(",openBtn=document.getElementById('ls-account-btn')","");
+    const start=member.indexOf("openBtn.addEventListener('click',async function(event)");
+    const end=member.indexOf("      document.getElementById('ls-account-close')",start);
+    if(start<0||end<0)throw Error("handler missing");
+    member=member.slice(0,start)+`(async function(){c.textContent='Chargement du compte…';msg.textContent='';try{show((await api('me')).customer);}catch(error){c.textContent='Impossible de charger le compte.';msg.textContent=error.message;}})();
+      `+member.slice(end);
+    member=member.replace("document.getElementById('ls-account-close').addEventListener('click',function(){if(typeof d.close==='function')d.close();else d.removeAttribute('open');});","document.getElementById('ls-account-close').addEventListener('click',function(){location.href='/#shop';});");
+    member=member.replace("d.addEventListener('click',function(event){if(event.target===d)d.close();});","");
+    const layout='<style>html,body{margin:0;background:#080808;color:#fff;font-family:Arial,sans-serif;min-height:100vh}#ls-account-dialog{box-sizing:border-box;width:min(94%,480px);max-height:none;margin:32px auto;overflow:visible}#ls-account-dialog .ls-close{width:36px;height:36px}#ls-account-dialog button{width:auto}#ls-account-dialog .ls-primary,#ls-account-dialog .ls-secondary{width:100%}</style>';
+    fs.writeFileSync(path.join(out,'account.html'),'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mon compte · LINE$HOT</title></head><body>'+member+layout+'</body></html>');
+    const link='<div id="ls-account-bar" style="display:flex;justify-content:center;padding:10px 12px;background:#080808;border-bottom:1px solid #292929"><a href="/account.html" style="display:inline-flex;align-items:center;justify-content:center;background:white;color:#111;padding:10px 16px;border-radius:30px;text-decoration:none;font-weight:700;font-size:14px">Mon compte · Points</a></div><script>(function(){const bar=document.getElementById("ls-account-bar"),header=document.querySelector("header");if(bar&&header)header.insertAdjacentElement("afterend",bar);})();</script>';
+    html=html.replace("</body>",link+"</body>");
   }
   if (page === "index") {
     const support = `
