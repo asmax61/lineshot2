@@ -301,6 +301,7 @@ module.exports = async (req, res) => {
           !['À confirmer','Commande reçue','En attente de confirmation','En attente','Nouvelle',''].includes(String(order.status||'')))
           throw new Error('Commande non admissible.');
         if(!order.customer_email) await db.query('UPDATE lineshot_orders SET customer_email=$1 WHERE id=$2',[session.email,orderId]);
+        if(Number(order.total_cents)<2500) throw new Error('Le parrainage est valide à partir de 25 $ d’achat.');
         const prior=await db.query('SELECT 1 FROM ls_referral_order_discounts WHERE order_id=$1',[orderId]);
         if(prior.rowCount) throw new Error('Réduction déjà appliquée.');
         const referral=(await db.query(`SELECT r.id,r.status FROM ls_referrals r WHERE r.referred_id=$1 AND r.status='pending'`,[session.id])).rows[0];
@@ -346,7 +347,7 @@ module.exports = async (req, res) => {
             const ownCode = 'LS' + customer.id.toString(36).toUpperCase() + crypto.randomBytes(3).toString('hex').toUpperCase();
             await db.query('INSERT INTO ls_referrals(referrer_id,referral_code) VALUES($1,$2)',[customer.id,ownCode]);
             if (referralCode) {
-              const ref = (await db.query("SELECT id,referrer_id FROM ls_referrals WHERE referral_code=$1 AND status='pending'",[referralCode])).rows[0];
+              const ref = (await db.query("SELECT r.id,r.referrer_id FROM ls_referrals r JOIN ls_customers owner ON owner.id=r.referrer_id WHERE r.referral_code=$1 AND r.status='pending' AND owner.email<>$2",[referralCode,email])).rows[0];
               if (ref && Number(ref.referrer_id)!==Number(customer.id))
                 await db.query('UPDATE ls_referrals SET referred_id=$1 WHERE id=$2 AND referred_id IS NULL',[customer.id,ref.id]);
             }
