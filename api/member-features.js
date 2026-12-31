@@ -30,6 +30,26 @@ function init() {
       created_at timestamptz NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS ls_reviews_status_created_idx ON ls_reviews(status, created_at DESC);
+    CREATE TABLE IF NOT EXISTS ls_referrals (
+      id bigserial PRIMARY KEY,
+      referrer_id bigint NOT NULL REFERENCES ls_customers(id) ON DELETE CASCADE,
+      referred_id bigint UNIQUE REFERENCES ls_customers(id) ON DELETE CASCADE,
+      referral_code text UNIQUE NOT NULL,
+      status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','completed','rejected')),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      completed_at timestamptz,
+      discount_order_id bigint UNIQUE
+    );
+    ALTER TABLE ls_referrals ADD COLUMN IF NOT EXISTS discount_order_id bigint UNIQUE;
+    CREATE TABLE IF NOT EXISTS ls_referral_rewards (
+      id bigserial PRIMARY KEY,
+      customer_id bigint NOT NULL REFERENCES ls_customers(id) ON DELETE CASCADE,
+      referral_id bigint NOT NULL UNIQUE REFERENCES ls_referrals(id) ON DELETE CASCADE,
+      discount_percent integer NOT NULL DEFAULT 20 CHECK(discount_percent=20),
+      used_order_id bigint UNIQUE,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      used_at timestamptz
+    );
   `).catch(e => { initPromise = null; throw e; });
 }
 function sameSecret(a, b) {
