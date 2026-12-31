@@ -282,7 +282,7 @@ module.exports = async (req, res) => {
     if (action === 'apply_referral_discount') {
       if (!session) return res.status(401).json({ error: 'Connecte-toi à ton compte pour utiliser le parrainage.' });
       const orderId = String(body.orderId || '');
-      if (!/^\\d{1,18}$/.test(orderId)) return res.status(400).json({ error: 'Commande invalide.' });
+      if (!/^\d{1,18}$/.test(orderId)) return res.status(400).json({ error: 'Commande invalide.' });
       const db = await pool.connect();
       try {
         await db.query('BEGIN');
