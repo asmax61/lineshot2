@@ -287,9 +287,18 @@ module.exports = async (req, res) => {
       try {
         await db.query('BEGIN');
         const order = (await db.query('SELECT * FROM lineshot_orders WHERE id=$1 FOR UPDATE', [orderId])).rows[0];
-        if (!order || String(order.customer_email || '').trim().toLowerCase() !== session.email.toLowerCase() ||
+        const emailMatches = order && (
+          String(order.customer_email || '').trim().toLowerCase() === session.email.toLowerCase() ||
+          (!order.customer_email &&
+            String(order.customer_name || '') === String(body.name || '') &&
+            String(order.contact || '') === String(body.contact || ''))
+        );
+        if (!emailMatches ||
           !['À confirmer','Commande reçue','En attente de confirmation','En attente','Nouvelle',''].includes(String(order.status || ''))) {
           throw new Error('Commande non admissible pour le parrainage.');
+        }
+        if (!order.customer_email) {
+          await db.query('UPDATE lineshot_orders SET customer_email=$1 WHERE id=$2', [session.email, orderId]);
         }
         if (Number(order.total_cents) < 2500) throw new Error('Le parrainage est valide à partir de 25 $ d’achat.');
         if ((await db.query('SELECT 1 FROM ls_referral_order_discounts WHERE order_id=$1', [orderId])).rowCount)
