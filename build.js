@@ -467,7 +467,7 @@ try {
         const notify=async()=>{
           attempts++;
           try{
-            const response=await fetch('/api/send-status-email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orderId,status})});
+            const response=await fetch('/api/send-status-email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orderId,status,password:pass})});
             if(response.status===409&&attempts<4){setTimeout(notify,900);return;}
             if(!response.ok){const data=await response.json().catch(()=>({}));console.warn('LINE$HOT statut: e-mail non envoyé',data.error||response.status);}
           }catch(error){console.warn('LINE$HOT statut: e-mail non envoyé',error);}
